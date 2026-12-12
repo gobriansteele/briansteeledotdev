@@ -1,67 +1,27 @@
-import { createLucideIcon, Mail } from 'lucide-react'
-
-// lucide-react 1.0 removed brand icons. These are the outline GitHub and
-// LinkedIn glyphs from lucide-react 0.545 (ISC license) so they keep matching
-// the Mail icon's stroke style.
-const Github = createLucideIcon('github', [
-  [
-    'path',
-    {
-      d: 'M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4',
-      key: 'tonef',
-    },
-  ],
-  ['path', { d: 'M9 18c-4.51 2-5-2-7-2', key: '9comsn' }],
-])
-
-const Linkedin = createLucideIcon('linkedin', [
-  [
-    'path',
-    {
-      d: 'M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z',
-      key: 'c2jq9f',
-    },
-  ],
-  ['rect', { width: '4', height: '12', x: '2', y: '9', key: 'mk3on5' }],
-  ['circle', { cx: '4', cy: '4', r: '2', key: 'bt5ra8' }],
-])
+import { ArrowUpRight, Mail } from 'lucide-react'
+import { GitHubIcon } from './GitHubIcon'
+import { LinkedInIcon } from './LinkedInIcon'
+import styles from './coffee/Notebook.module.css'
 
 const socials = [
-  {
-    name: 'GitHub',
-    href: 'https://github.com/gobriansteele',
-    icon: Github,
-  },
-  {
-    name: 'LinkedIn',
-    href: 'https://www.linkedin.com/in/gobriansteele/',
-    icon: Linkedin,
-  },
-  {
-    name: 'Email',
-    href: 'mailto:hello@briansteele.dev',
-    icon: Mail,
-  },
+  { name: 'Email', label: 'hello@briansteele.dev', href: 'mailto:hello@briansteele.dev', icon: Mail },
+  { name: 'GitHub', label: 'gobriansteele', href: 'https://github.com/gobriansteele', icon: GitHubIcon },
+  { name: 'LinkedIn', label: 'Brian Steele', href: 'https://www.linkedin.com/in/gobriansteele/', icon: LinkedInIcon },
 ]
 
 export function SocialContacts() {
   return (
-    <nav className="flex items-center gap-6">
-      {socials.map((social) => {
-        const Icon = social.icon
-        return (
-          <a
-            key={social.name}
-            href={social.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-foreground-secondary hover:text-accent-primary transition-colors"
-            aria-label={social.name}
-          >
-            <Icon size={24} />
+    <>
+      <p>Want to talk engineering, compare notes on AI, or tell me where to find a great espresso in Minneapolis? I’d love to hear from you.</p>
+      <nav aria-label="Contact Brian" className={styles.contacts}>
+        {socials.map(({ name, label, href, icon: Icon }) => (
+          <a key={name} href={href}>
+            <Icon aria-hidden="true" />
+            <span><strong>{name}</strong>{label}</span>
+            <ArrowUpRight size={20} aria-hidden="true" />
           </a>
-        )
-      })}
-    </nav>
+        ))}
+      </nav>
+    </>
   )
 }

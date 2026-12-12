@@ -33,6 +33,8 @@ export interface PostWithTags extends Post {
   }[]
 }
 
+export type PostPreview = Pick<Post, 'id' | 'slug' | 'title' | 'published_at' | 'featured_image_url'>
+
 export interface TagWithPostCount extends Tag {
   post_count?: number
 }

@@ -1,11 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createBrowserClient } from '@supabase/supabase-js'
-import { PostWithTags, Tag } from '@/types/blog'
+import { PostPreview, PostWithTags, Tag } from '@/types/blog'
 
-/**
- * Create a client for build-time operations (no cookies)
- */
-function createBuildTimeClient() {
+// Static articles also render on first visit for slugs added after a build.
+// Both paths must use public reads without request cookies.
+function createPublicClient() {
   return createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -15,6 +14,23 @@ function createBuildTimeClient() {
 interface GetPublishedPostsOptions {
   limit?: number
   tagSlug?: string
+}
+
+// The espresso bar shares a small index between recent writing and the cup.
+// Neither needs the full MDX bodies or the tag join.
+export async function getPostPreviews(): Promise<PostPreview[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('posts')
+    .select('id, slug, title, published_at, featured_image_url')
+    .eq('published', true)
+    .order('published_at', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching post previews:', error)
+    return []
+  }
+  return data
 }
 
 /**
@@ -89,7 +105,7 @@ export async function getPublishedPosts(
 export async function getPostBySlug(
   slug: string
 ): Promise<PostWithTags | null> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data: post, error } = await supabase
     .from('posts')
@@ -108,12 +124,10 @@ export async function getPostBySlug(
     )
     .eq('slug', slug)
     .eq('published', true)
-    .single()
+    .maybeSingle()
 
-  if (error) {
-    console.error('Error fetching post:', error)
-    return null
-  }
+  // Only a successful lookup with no row should generate a cacheable 404.
+  if (error) throw new Error(`Failed to load post: ${error.message}`, { cause: error })
 
   return post
 }
@@ -154,7 +168,7 @@ export async function getRelatedPosts(
     return []
   }
 
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   // Get all published posts with tags
   const { data: posts, error } = await supabase
@@ -205,8 +219,7 @@ export async function getRelatedPosts(
  * @returns Array of post slugs
  */
 export async function getAllPublishedSlugs(): Promise<string[]> {
-  // Use build-time client for generateStaticParams (no request context)
-  const supabase = createBuildTimeClient()
+  const supabase = createPublicClient()
 
   const { data: posts, error } = await supabase
     .from('posts')

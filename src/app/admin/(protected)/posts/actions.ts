@@ -4,6 +4,14 @@ import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
+function revalidatePosts() {
+  // A slug change or unpublish also affects old URLs and other posts' related links.
+  revalidatePath('/blog', 'layout')
+  revalidatePath('/')
+  revalidatePath('/admin/posts')
+  revalidatePath('/admin')
+}
+
 export type PostFormData = {
   title: string
   slug: string
@@ -35,6 +43,7 @@ export async function createPost(formData: PostFormData) {
   if (postError) {
     throw new Error(`Failed to create post: ${postError.message}`)
   }
+  revalidatePosts()
 
   // Insert tags if provided
   if (formData.tags.length > 0) {
@@ -52,7 +61,6 @@ export async function createPost(formData: PostFormData) {
     }
   }
 
-  revalidatePath('/admin/posts')
   redirect('/admin/posts')
 }
 
@@ -87,6 +95,8 @@ export async function updatePost(postId: string, formData: PostFormData) {
   if (postError) {
     throw new Error(`Failed to update post: ${postError.message}`)
   }
+  revalidatePosts()
+  revalidatePath(`/admin/posts/${postId}/edit`)
 
   // Delete existing tag associations
   await supabase.from('post_tags').delete().eq('post_id', postId)
@@ -107,8 +117,6 @@ export async function updatePost(postId: string, formData: PostFormData) {
     }
   }
 
-  revalidatePath('/admin/posts')
-  revalidatePath(`/admin/posts/${postId}/edit`)
   redirect('/admin/posts')
 }
 
@@ -125,7 +133,7 @@ export async function deletePost(postId: string) {
     throw new Error(`Failed to delete post: ${error.message}`)
   }
 
-  revalidatePath('/admin/posts')
+  revalidatePosts()
 }
 
 export async function togglePublished(postId: string, currentStatus: boolean) {
@@ -156,6 +164,5 @@ export async function togglePublished(postId: string, currentStatus: boolean) {
     throw new Error(`Failed to toggle publish status: ${error.message}`)
   }
 
-  revalidatePath('/admin/posts')
-  revalidatePath('/admin')
+  revalidatePosts()
 }

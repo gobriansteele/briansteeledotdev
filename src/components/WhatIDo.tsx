@@ -1,54 +1,25 @@
-import { Card } from './ui/Card'
+import styles from './coffee/Notebook.module.css'
 
 const areas = [
-  {
-    title: 'Engineering Leadership',
-    description:
-      'Theory and practice around building and leading excellent engineering teams',
-    icon: '⌨️',
-  },
-  {
-    title: 'AI Thinking and Leadership',
-    description:
-      'Exploring a human-centered approach to leveraging AI in day-to-day life.',
-    icon: '🤖',
-  },
-  {
-    title: 'Full-Stack Development',
-    description:
-      'Architecting and building scalable systems from native apps to backend services.',
-    icon: '💻',
-  },
-  {
-    title: 'Research & Innovation',
-    description:
-      'Exploring cutting-edge technologies and translating research into production systems.',
-    icon: '🔬',
-  },
-  {
-    title: 'Ride Bikes',
-    description:
-      'Getting away from screens and doing what I love with the person I love.',
-    icon: '🚴',
-  },
+  ['Engineering leadership', 'Building teams where people take pride in their work and learn from each other.'],
+  ['AI and learning', 'Figuring out where AI helps us learn and where we need to do the hard work ourselves.'],
+  ['Full-stack development', 'Working across native clients, TypeScript, Java backends, and Python.'],
+  ['Research', 'Trying out new ideas and turning the ones that hold up into tools people can use.'],
+  ['Riding bikes', 'Getting away from screens and doing what I love with the person I love.'],
 ]
 
 export function WhatIDo() {
   return (
-    <section id="what-i-do">
-      <h2 className="section-heading">💼 What I Do</h2>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {areas.map((area) => (
-          <Card key={area.title} hover>
-            <div className="text-4xl mb-4">{area.icon}</div>
-            <h3 className="text-xl font-bold text-foreground mb-2">
-              {area.title}
-            </h3>
-            <p className="text-foreground-secondary">{area.description}</p>
-          </Card>
+    <section id="what-i-do" className={styles.areas}>
+      <h3>What I do</h3>
+      <dl>
+        {areas.map(([title, description]) => (
+          <div key={title}>
+            <dt>{title}</dt>
+            <dd>{description}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
     </section>
   )
 }

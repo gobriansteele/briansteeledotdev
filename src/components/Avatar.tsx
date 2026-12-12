@@ -1,16 +1,16 @@
 import Image from 'next/image'
 import profile from '../../public/brian_profile_bike.jpg'
+import styles from './coffee/Notebook.module.css'
 
 export function Avatar() {
   return (
-    <div className="relative w-32 h-32 rounded-full overflow-hidden border-4 border-border">
+    <figure className={styles.photo}>
       <Image
         src={profile}
-        alt="Brian Steele"
-        fill
-        className="object-cover"
-        priority
+        alt="Brian Steele out on his bike"
+        sizes="(max-width: 600px) 120px, 164px"
       />
-    </div>
+      <figcaption>Pushing Rocks Up Mountains</figcaption>
+    </figure>
   )
 }

@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { serializeMDX, getReadingTime } from '@/lib/mdx'
-import { Badge } from '@/components/ui/Badge'
-import { Navigation } from '@/components/Navigation'
+import { ArrowLeft, ArrowUpRight } from 'lucide-react'
+import styles from '@/components/ReadingRoom.module.css'
 import { format } from 'date-fns'
 import Image from 'next/image'
 import type { Metadata } from 'next'
@@ -70,77 +70,59 @@ export default async function BlogPostPage({ params }: Props) {
   const relatedPosts = await getRelatedPosts(post.id, tagIds, 3)
 
   return (
-    <div className="max-w-content mx-auto px-6 py-12">
-      <Navigation />
-      <article>
-        {/* Header */}
-        <header className="mb-8 md:mb-12">
-          {post.featured_image_url && (
-            <div className="mb-6 md:mb-8 -mx-6">
-              <Image
-                src={post.featured_image_url}
-                alt={post.title}
-                width={1200}
-                height={600}
-                className="w-full h-64 md:h-96 object-cover rounded-lg"
-                priority
-              />
-            </div>
-          )}
+    <article className={styles.article}>
+      <Link href="/blog" className={styles.back}>
+        <ArrowLeft size={16} aria-hidden="true" /> All posts
+      </Link>
 
-          <div className="flex items-center gap-2 mb-4 flex-wrap">
-            {post.post_tags.map((pt) => (
-              <Badge key={pt.tags.id}>{pt.tags.name}</Badge>
-            ))}
-          </div>
-
-          <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-4 md:mb-6 leading-tight">
-            {post.title}
-          </h1>
-
-          <div className="flex flex-wrap items-center gap-3 md:gap-4 text-foreground-secondary text-sm">
-            <span>{post.author}</span>
-            <span className="hidden sm:inline">•</span>
-            <time dateTime={post.published_at || ''}>
-              {format(new Date(post.published_at || ''), 'MMMM d, yyyy')}
+      <header>
+        <h1>{post.title}</h1>
+        <div className={styles.byline}>
+          <span>{post.author || 'Brian Steele'}</span>
+          {post.published_at && (
+            <time dateTime={post.published_at}>
+              {format(new Date(post.published_at), 'MMMM d, yyyy')}
             </time>
-            <span className="hidden sm:inline">•</span>
-            <span>{readingTime.text}</span>
-          </div>
-        </header>
-
-        {/* Content */}
-        <div className="prose prose-lg prose-light max-w-none mb-12">
-          {mdxContent}
+          )}
+          <span>{readingTime.text}</span>
         </div>
-
-        {/* Related posts */}
-        {relatedPosts && relatedPosts.length > 0 && (
-          <div className="border-t border-border pt-8 mt-12">
-            <h2 className="text-2xl md:text-3xl font-bold mb-6">
-              Related Posts
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {relatedPosts.map((related) => (
-                <Link
-                  key={related.id}
-                  href={`/blog/${related.slug}`}
-                  className="block p-4 md:p-5 bg-background-secondary rounded-lg hover:bg-background-tertiary transition-all border border-border hover:border-accent-primary"
-                >
-                  <h3 className="font-semibold mb-2 text-base md:text-lg text-foreground">
-                    {related.title}
-                  </h3>
-                  <p className="text-sm text-foreground-secondary line-clamp-2">
-                    {related.excerpt}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          </div>
+        {post.featured_image_url && (
+          <Image
+            src={post.featured_image_url}
+            alt=""
+            width={1200}
+            height={600}
+            className={styles.cover}
+            sizes="(max-width: 840px) 90vw, 780px"
+            loading="eager"
+            fetchPriority="high"
+          />
         )}
-      </article>
-    </div>
+      </header>
+
+      <div className={`prose-light ${styles.copy}`}>{mdxContent}</div>
+
+      <nav aria-label="Post topics" className={styles.filters}>
+        {post.post_tags.map(({tags}) => (
+          <Link key={tags.id} href={`/blog?tag=${tags.slug}`}>{tags.name}</Link>
+        ))}
+      </nav>
+      {relatedPosts.length > 0 && (
+        <section className={styles.related}>
+          <h2>Related posts</h2>
+          {relatedPosts.map(related => (
+            <Link key={related.id} href={`/blog/${related.slug}`}>
+              <div>
+                <h3>{related.title}</h3>
+                <p>{related.excerpt}</p>
+              </div>
+              <ArrowUpRight size={19} aria-hidden="true" />
+            </Link>
+          ))}
+        </section>
+      )}
+    </article>
   )
 }
 
-export const revalidate = 3600 // Revalidate every hour
+export const revalidate = 3600

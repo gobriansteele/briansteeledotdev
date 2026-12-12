@@ -1,23 +1,16 @@
-import { Avatar } from './Avatar'
-import { SocialContacts } from './SocialContacts'
-import { Navigation } from './Navigation'
+import styles from './coffee/CoffeeBar.module.css'
 
 export function Header() {
   return (
-    <header className="text-center">
-      <div className="flex justify-center mb-6">
-        <Avatar />
-      </div>
-      <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-2">
-        Brian Steele
-      </h1>
-      <h2 className="text-xl text-foreground-secondary mb-6">
-        Pushing Rocks Up Mountains
-      </h2>
-      <div className="flex justify-center mb-6">
-        <SocialContacts />
-      </div>
-      <Navigation />
+    <header className={styles.intro}>
+      <p className={styles.hello}>
+        Hey, I’m
+        <svg viewBox="0 0 38 28" aria-hidden="true">
+          <path d="M4 17Q5 11 7 4 M13 20L24 7 M19 26L34 21" />
+        </svg>
+      </p>
+      <h1>Brian Steele<span>.</span></h1>
+      <p>Head of Engineering at <a href="https://honor.education">Honor Education</a></p>
     </header>
   )
 }

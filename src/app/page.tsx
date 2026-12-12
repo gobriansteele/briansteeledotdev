@@ -1,22 +1,32 @@
-import { About, Experience } from '@/components'
-import { WhatIDo } from '@/components/WhatIDo'
+import { Suspense } from 'react'
+import Link from 'next/link'
+import { About, Experience, SocialContacts } from '@/components'
 import { RecentPosts } from '@/components/RecentPosts'
-import { Header } from '@/components/Header'
-import { getPublishedPosts } from '@/lib/queries/posts'
+import { CoffeeBar } from '@/components/coffee/CoffeeBar'
+import { getPostPreviews } from '@/lib/queries/posts'
 
-export default async function Home() {
-  const recentPosts = await getPublishedPosts({ limit: 3 })
+export default function Home() {
+  const previews = getPostPreviews()
+  const suggestions = previews.then(posts => {
+    const links = posts.map(({ title, slug }) => ({ title, slug }))
+    const first = links.findIndex(link => link.slug === 'coffee-ai-and-taste')
+    if (first > 0) links.unshift(...links.splice(first, 1))
+    return links
+  })
 
   return (
-    <div className="max-w-content mx-auto px-6 py-12">
-      <Header />
-
-      <main className="mt-16 space-y-20">
-        <About />
-        <WhatIDo />
-        <RecentPosts posts={recentPosts} />
-        <Experience />
-      </main>
-    </div>
+    <CoffeeBar
+      suggestions={suggestions}
+      sections={{
+        about: <About />,
+        experience: <Experience />,
+        'recent-posts': (
+          <Suspense fallback={<Link href="/blog">Read all posts</Link>}>
+            <RecentPosts previews={previews} />
+          </Suspense>
+        ),
+        contact: <SocialContacts />,
+      }}
+    />
   )
 }

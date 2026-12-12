@@ -1,15 +1,13 @@
 import { experience } from '@/data'
 import { ExperienceCard } from './ExperienceCard'
+import styles from './coffee/Notebook.module.css'
 
 export function Experience() {
   return (
-    <section id="experience">
-      <h2 className="section-heading">💼 Experience</h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-6">
-        {experience.map((ex, idx) => {
-          return <ExperienceCard {...ex} key={`${ex.company}-${idx}`} />
-        })}
-      </div>
-    </section>
+    <div className={styles.jobs}>
+      {experience.map((job, index) => (
+        <ExperienceCard {...job} key={job.startDate} expanded={index === 0} />
+      ))}
+    </div>
   )
 }

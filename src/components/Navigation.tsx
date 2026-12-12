@@ -1,25 +1,21 @@
+import Image from 'next/image'
 import Link from 'next/link'
-
-const navLinks = [
-  { href: '/', label: 'Home' },
-  { href: '/blog', label: 'Blog' },
-]
+import cup from '@/app/icon.svg'
+import styles from './ReadingRoom.module.css'
 
 export function Navigation() {
   return (
-    <nav className="mb-8">
-      <ul className="flex justify-center gap-6">
-        {navLinks.map((link) => (
-          <li key={link.href}>
-            <Link
-              href={link.href}
-              className="text-foreground-secondary hover:text-accent-primary transition-colors font-medium"
-            >
-              {link.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <header className={styles.masthead}>
+      <Link className={styles.brand} href="/" aria-label="Brian Steele, home">
+        <Image src={cup} width={38} height={38} alt="" unoptimized />
+        Brian Steele<span>.</span>
+      </Link>
+      <nav aria-label="Main navigation">
+        <Link href="/#about">About</Link>
+        <Link href="/#experience">Work</Link>
+        <Link href="/blog" aria-current="page">Writing</Link>
+        <Link href="/#contact">Contact</Link>
+      </nav>
+    </header>
   )
 }

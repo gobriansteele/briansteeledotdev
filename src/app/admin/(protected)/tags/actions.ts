@@ -67,7 +67,7 @@ export async function createTag(formData: TagFormData) {
   revalidatePath('/admin/tags')
   revalidatePath('/admin/posts/new')
   revalidatePath('/admin/posts/[id]/edit')
-  revalidatePath('/blog')
+  revalidatePath('/blog', 'layout')
 
   return tag
 }
@@ -118,7 +118,7 @@ export async function updateTag(tagId: string, formData: TagFormData) {
   revalidatePath('/admin/tags')
   revalidatePath('/admin/posts/new')
   revalidatePath('/admin/posts/[id]/edit')
-  revalidatePath('/blog')
+  revalidatePath('/blog', 'layout')
 }
 
 /**
@@ -151,5 +151,5 @@ export async function deleteTag(tagId: string) {
   revalidatePath('/admin/posts')
   revalidatePath('/admin/posts/new')
   revalidatePath('/admin/posts/[id]/edit')
-  revalidatePath('/blog')
+  revalidatePath('/blog', 'layout')
 }
