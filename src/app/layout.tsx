@@ -2,6 +2,8 @@ import './globals.css'
 import type { Metadata } from 'next'
 import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
+import { InlineScript } from '@/components/InlineScript'
+import { lightScript } from '@/lib/light-script'
 
 const display = localFont({
   src: './fonts/fraunces.woff2',
@@ -20,6 +22,7 @@ const handwriting = localFont({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://briansteele.dev'),
   title: {
     default: 'Brian Steele - Head of Engineering at Honor Education',
     template: '%s | Brian Steele',
@@ -41,6 +44,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Brian Steele',
     description: 'Head of Engineering at Honor Education',
+    images: ['https://briansteele.dev/coffee-bar.webp'],
   },
   robots: {
     index: true,
@@ -54,8 +58,10 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${sans.variable} ${handwriting.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning
+      className={`${display.variable} ${sans.variable} ${handwriting.variable}`}>
       <body className="antialiased">
+        <InlineScript html={lightScript} />
         <div className="min-h-dvh">
           {children}
         </div>

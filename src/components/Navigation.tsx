@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import cup from '@/app/icon.svg'
+import { LightSwitch } from './LightSwitch'
 import styles from './ReadingRoom.module.css'
 
 export function Navigation() {
@@ -15,6 +16,7 @@ export function Navigation() {
         <Link href="/#experience">Work</Link>
         <Link href="/blog" aria-current="page">Writing</Link>
         <Link href="/#contact">Contact</Link>
+        <LightSwitch />
       </nav>
     </header>
   )

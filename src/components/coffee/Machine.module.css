@@ -56,6 +56,19 @@
   transform-origin: 50% 50%;
   transform: rotate(var(--angle));
 }
+/* Warm-up: the boiler comes up to pressure and the lamp catches once on arrival. */
+.warm { transform-origin: 50% 50%; }
+.steam .warm { animation: warm 3.4s .5s cubic-bezier(.3,.1,.25,1) backwards; }
+.lamp { animation: ignite 1.6s .3s steps(1) backwards; }
+@keyframes warm {
+  from { transform: rotate(-107deg); }
+  78% { transform: rotate(5deg); }
+}
+@keyframes ignite {
+  0%, 30%, 55% { opacity: 0; }
+  20%, 45% { opacity: 1; }
+}
+.note { font-variant-numeric: tabular-nums; }
 .light {
   position: absolute;
   width: 1.08%;

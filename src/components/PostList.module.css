@@ -1,6 +1,6 @@
 .posts { margin-block: 24px; }
-.posts li { border-top: 1px solid #decdb2; }
-.posts li:last-child { border-bottom: 1px solid #decdb2; }
+.posts li { border-top: 1px solid var(--rule, #decdb2); }
+.posts li:last-child { border-bottom: 1px solid var(--rule, #decdb2); }
 .posts a {
   display: flex;
   gap: clamp(18px, 3.5vw, 32px);
@@ -18,7 +18,7 @@
 }
 .posts time, .topics {
   display: block;
-  color: #7d492c;
+  color: var(--kicker, #7d492c);
   font-size: 13px;
   font-weight: 650;
   letter-spacing: .03em;
@@ -37,7 +37,7 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  color: #55453a;
+  color: var(--soft, #55453a);
   margin: 11px 0;
   font-size: 17px;
   line-height: 1.5;

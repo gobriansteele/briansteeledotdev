@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      current_coffee: {
+        Row: {
+          id: boolean
+          name: string
+          note: string
+          roaster: string
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          name?: string
+          note?: string
+          roaster?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          name?: string
+          note?: string
+          roaster?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       post_tags: {
         Row: {
           post_id: string

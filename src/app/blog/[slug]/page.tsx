@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation'
 import { serializeMDX, getReadingTime } from '@/lib/mdx'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import styles from '@/components/ReadingRoom.module.css'
+import { ReadingCup } from '@/components/ReadingCup'
+import { PunchCard } from '@/components/PunchCard'
+import { pourFor } from '@/lib/pour'
 import { format } from 'date-fns'
 import Image from 'next/image'
 import type { Metadata } from 'next'
@@ -26,6 +29,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     }
   }
 
+  // Posts without a cover get a generated card in the bar's colours.
+  const images = [post.featured_image_url || `/blog/${slug}/card`]
+
   return {
     title: post.title,
     description: post.excerpt,
@@ -35,13 +41,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: 'article',
       publishedTime: post.published_at || '',
       authors: [post.author || ''],
-      images: post.featured_image_url ? [post.featured_image_url] : [],
+      images,
     },
     twitter: {
       card: 'summary_large_image',
       title: post.title,
       description: post.excerpt,
-      images: post.featured_image_url ? [post.featured_image_url] : [],
+      images,
     },
   }
 }
@@ -63,7 +69,7 @@ export default async function BlogPostPage({ params }: Props) {
   }
 
   const mdxContent = await serializeMDX(post.content)
-  const readingTime = getReadingTime(post.content)
+  const minutes = Math.max(1, Math.ceil(getReadingTime(post.content).minutes))
 
   // Get related posts by tags
   const tagIds = post.post_tags.map((pt) => pt.tags.id)
@@ -84,7 +90,7 @@ export default async function BlogPostPage({ params }: Props) {
               {format(new Date(post.published_at), 'MMMM d, yyyy')}
             </time>
           )}
-          <span>{readingTime.text}</span>
+          <span>{minutes} min read · {pourFor(minutes)}</span>
         </div>
         {post.featured_image_url && (
           <Image
@@ -100,7 +106,8 @@ export default async function BlogPostPage({ params }: Props) {
         )}
       </header>
 
-      <div className={`prose-light ${styles.copy}`}>{mdxContent}</div>
+      <div id="post-copy" className={`prose-light ${styles.copy}`}>{mdxContent}</div>
+      <ReadingCup slug={post.slug} target="post-copy" />
 
       <nav aria-label="Post topics" className={styles.filters}>
         {post.post_tags.map(({tags}) => (
@@ -109,7 +116,7 @@ export default async function BlogPostPage({ params }: Props) {
       </nav>
       {relatedPosts.length > 0 && (
         <section className={styles.related}>
-          <h2>Related posts</h2>
+          <h2>Another round?</h2>
           {relatedPosts.map(related => (
             <Link key={related.id} href={`/blog/${related.slug}`}>
               <div>
@@ -121,6 +128,7 @@ export default async function BlogPostPage({ params }: Props) {
           ))}
         </section>
       )}
+      <PunchCard />
     </article>
   )
 }

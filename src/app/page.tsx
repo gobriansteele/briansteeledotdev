@@ -4,6 +4,7 @@ import { About, Experience, SocialContacts } from '@/components'
 import { RecentPosts } from '@/components/RecentPosts'
 import { CoffeeBar } from '@/components/coffee/CoffeeBar'
 import { getPostPreviews } from '@/lib/queries/posts'
+import { getCurrentCoffee } from '@/lib/queries/coffee'
 
 export default function Home() {
   const previews = getPostPreviews()
@@ -17,6 +18,7 @@ export default function Home() {
   return (
     <CoffeeBar
       suggestions={suggestions}
+      coffee={getCurrentCoffee()}
       sections={{
         about: <About />,
         experience: <Experience />,

@@ -6,10 +6,12 @@ import {
   ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Eye, EyeOff,
   Mail, MapPin, Menu, Moon, PenLine, Sun, UserRound, Volume2, VolumeX, X,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Suspense, use, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Header } from '../Header'
 import { Machine, type Suggestions } from './Machine'
 import { useMachineSound, type MachineSound } from './useMachineSound'
+import { useEvening, useLabelsHidden } from '@/lib/bar'
+import type { Coffee } from '@/lib/queries/coffee'
 import styles from './CoffeeBar.module.css'
 import paper from './Notebook.module.css'
 
@@ -27,7 +29,29 @@ const minneapolis = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit',
 })
 
-function LocalTime() {
+type Weather = { temp: number, sky: string } | null
+
+function useWeather() {
+  const [weather, setWeather] = useState<Weather>(null)
+  useEffect(() => {
+    let current = true
+    fetch('/api/weather')
+      .then(response => (response.ok ? response.json() : null))
+      .then((latest: Weather) => { if (current) setWeather(latest) })
+      .catch(() => {})
+    return () => { current = false }
+  }, [])
+  return weather
+}
+
+function outlook({ temp, sky }: { temp: number, sky: string }) {
+  if (['raining', 'snowing', 'storming'].includes(sky)) return 'Good day to stay in for another cup.'
+  if (temp <= 20) return 'Fat-bike weather.'
+  if (temp >= 85) return 'Iced-latte weather.'
+  return 'Good day for a ride.'
+}
+
+function LocalTime({ weather }: { weather: Weather }) {
   const [time, setTime] = useState('')
   useEffect(() => {
     const tick = () => setTime(minneapolis.format(new Date()))
@@ -39,21 +63,70 @@ function LocalTime() {
     <p className={styles.location}>
       <MapPin size={16} aria-hidden="true" /> Minneapolis, MN
       {time && <><span aria-hidden="true">·</span> {time}</>}
+      {weather && <><span aria-hidden="true">·</span> {weather.temp}°</>}
     </p>
   )
 }
 
-export function CoffeeBar({ sections, suggestions }: { sections: Sections, suggestions: Suggestions }) {
+function Hopper({ coffee }: { coffee: Promise<Coffee> }) {
+  const { name, roaster, note } = use(coffee)
+  if (!name) return <p>{note || 'The bag’s between roasts. Ask Brian what’s next.'}</p>
+  return (
+    <>
+      <strong>{name}</strong>
+      {roaster && <p className={styles.roaster}>{roaster}</p>}
+      {note && <p>{note}</p>}
+    </>
+  )
+}
+
+interface CoffeeBarProps {
+  sections: Sections
+  suggestions: Suggestions
+  coffee: Promise<Coffee>
+}
+
+const SETTLE_AFTER = 5000
+
+export function CoffeeBar({ sections, suggestions, coffee }: CoffeeBarProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [active, setActive] = useState<Section | null>(null)
-  const [labels, setLabels] = useState(true)
-  const [evening, setEvening] = useState(false)
-  const [eveningLoaded, setEveningLoaded] = useState(false)
+  const [hidden, setHidden] = useLabelsHidden()
+  const [settled, setSettled] = useState(false)
+  const pinned = useRef(false)
+  const labels = hidden ? 'hidden' : settled ? 'dots' : 'shown'
+  const [evening, toggleEvening] = useEvening()
+  const [eveningSeen, setEveningSeen] = useState(false)
+  if (evening && !eveningSeen) setEveningSeen(true)
   const { sound, toggleSound, play } = useMachineSound()
+  const weather = useWeather()
 
   function changeLight() {
     play('switch')
-    setEvening(value => !value)
+    toggleEvening()
+  }
+
+  // Labels introduce the machine, then step back to their dots so the painting
+  // can breathe. Touch screens keep them: there is no hover to bring one back.
+  function settle() {
+    if (!pinned.current && window.matchMedia('(hover: hover)').matches) setSettled(true)
+  }
+
+  useEffect(() => {
+    if (hidden || settled) return
+    const timer = window.setTimeout(settle, SETTLE_AFTER)
+    return () => window.clearTimeout(timer)
+  }, [hidden, settled])
+
+  function toggleLabels() {
+    if (labels === 'shown') {
+      setHidden(true)
+      return
+    }
+    // Asked for by name, so they stay for the rest of the visit.
+    pinned.current = true
+    setSettled(false)
+    setHidden(false)
   }
 
   // Preserve old section links, including incoming links and Back/Forward.
@@ -92,6 +165,7 @@ export function CoffeeBar({ sections, suggestions }: { sections: Sections, sugge
     }
     if (effect) play(effect)
     setActive(section)
+    settle()
   }
 
   function dismiss() {
@@ -108,7 +182,7 @@ export function CoffeeBar({ sections, suggestions }: { sections: Sections, sugge
   const next = controls[(current + 1) % controls.length]
 
   return (
-    <main className={styles.bar} data-evening={evening && eveningLoaded}>
+    <main className={styles.bar}>
       <Header />
       <div className={styles.tools}>
         <button className={styles.tool} type="button" onClick={changeLight}
@@ -139,19 +213,21 @@ export function CoffeeBar({ sections, suggestions }: { sections: Sections, sugge
             src="/coffee-bar.webp" unoptimized loading="eager" fetchPriority="high" draggable={false}
             alt="A chrome Profitec espresso machine with walnut knobs and a red cup on a sunlit counter in Minneapolis." />
         </picture>
-        {(evening || eveningLoaded) && (
-          <picture>
-            <source media="(max-aspect-ratio: 11/10)" srcSet="/coffee-bar-portrait-evening.webp" />
-            <Image className={`${styles.art} ${styles.evening}`} width={1671} height={941}
-              src="/coffee-bar-evening.webp" unoptimized loading="eager" draggable={false} alt=""
-              onLoad={() => setEveningLoaded(true)} onError={() => setEvening(false)} />
-          </picture>
+        <picture>
+          <source media="(max-aspect-ratio: 11/10)" srcSet="/coffee-bar-portrait-evening.webp" />
+          <Image className={`${styles.art} ${styles.evening}`} width={1671} height={941}
+            src="/coffee-bar-evening.webp" unoptimized loading="lazy" draggable={false} alt=""
+            data-seen={eveningSeen} />
+        </picture>
+
+        {weather && (
+          <div className={styles.weather} data-sky={weather.sky} aria-hidden="true" />
         )}
 
         <nav aria-label="Explore the espresso machine">
           {controls.map(({id, part, label, icon: Icon, effect}) => (
             <a className={`${styles.control} ${styles[part]}`} href={'#' + id}
-              aria-haspopup="dialog" onClick={event => showSection(event, id, effect)} key={id}>
+              aria-haspopup="dialog" data-active={active === id} onClick={event => showSection(event, id, effect)} key={id}>
               <span className={styles.hotspot} />
               <span className={styles.line}>
                 <span className={styles.tag}><Icon size={18} aria-hidden="true" />{label}</span>
@@ -160,12 +236,37 @@ export function CoffeeBar({ sections, suggestions }: { sections: Sections, sugge
           ))}
         </nav>
         <Machine play={play} changeLight={changeLight} suggestions={suggestions} />
+
+        {/* The rest of the counter: quiet discoveries, labelled only on hover. */}
+        <Link className={`${styles.prop} ${styles.journal}`} href="/blog" aria-label="Read the notebook: all writing">
+          <span className={styles.scribble} aria-hidden="true">Read the notebook</span>
+        </Link>
+        <button className={`${styles.prop} ${styles.beans}`} type="button" popoverTarget="hopper" aria-label="What’s in the bag?">
+          <span className={styles.scribble} aria-hidden="true">What’s in the bag?</span>
+        </button>
+        <button className={`${styles.prop} ${styles.view}`} type="button" popoverTarget="outside" aria-label="How’s it look out there?">
+          <span className={styles.scribble} aria-hidden="true">How’s it look out there?</span>
+        </button>
       </div>
 
+      <aside id="hopper" popover="auto" className={`${styles.slip} ${styles.hopper}`} aria-label="In the hopper">
+        <span>In the hopper</span>
+        <Suspense fallback={<p>Checking the bag…</p>}>
+          <Hopper coffee={coffee} />
+        </Suspense>
+      </aside>
+      <aside id="outside" popover="auto" className={`${styles.slip} ${styles.outside}`} aria-label="Out the window">
+        <span>Out the window</span>
+        {weather ? <>
+          <strong>{weather.temp}°F and {weather.sky}</strong>
+          <p>Minneapolis, right now. {outlook(weather)}</p>
+        </> : <p>Too much glare on the glass to tell. Try again in a bit.</p>}
+      </aside>
+
       <footer className={styles.base}>
-        <LocalTime />
-        <button className={styles.hints} type="button" onClick={() => setLabels(!labels)}>
-          {labels ? <EyeOff size={17} /> : <Eye size={17} />}{labels ? 'Hide labels' : 'Show labels'}
+        <LocalTime weather={weather} />
+        <button className={styles.hints} type="button" onClick={toggleLabels}>
+          {labels === 'shown' ? <EyeOff size={17} /> : <Eye size={17} />}{labels === 'shown' ? 'Hide labels' : 'Show labels'}
         </button>
       </footer>
 

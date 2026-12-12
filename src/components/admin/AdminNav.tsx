@@ -9,6 +9,7 @@ const navItems = [
   { href: '/admin/posts/new', label: 'New Post', exact: false },
   { href: '/admin/tags', label: 'Tags', exact: false },
   { href: '/admin/media', label: 'Media', exact: false },
+  { href: '/admin/coffee', label: 'Coffee', exact: false },
 ]
 
 export function AdminNav() {

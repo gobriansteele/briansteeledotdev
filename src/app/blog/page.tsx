@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getPublishedPosts, getAllTags } from '@/lib/queries/posts'
 import { PostList } from '@/components/PostList'
+import { PunchCard } from '@/components/PunchCard'
 import styles from '@/components/ReadingRoom.module.css'
 
 export const metadata: Metadata = {
@@ -34,6 +35,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
       {posts.length > 0 ? <PostList posts={posts} /> : (
         <p className={styles.empty}>No posts found. {tag && <Link href="/blog">See all posts</Link>}</p>
       )}
+      <PunchCard />
     </>
   )
 }
