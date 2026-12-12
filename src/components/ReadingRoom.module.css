@@ -1,0 +1,165 @@
+.room {
+  --ink: #302016;
+  --rust: #963916;
+  min-height: 100dvh;
+  color: var(--ink);
+  background: #fffaf0;
+  font-family: var(--font-body), sans-serif;
+  padding-inline: max(5vw, 20px);
+}
+.room a { color: var(--ink); }
+.room a:hover { color: var(--rust); }
+.room :focus-visible { outline: 3px solid #0a5261; outline-offset: 4px; }
+
+.masthead, .colophon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  max-width: 1160px;
+  padding: 28px 0;
+  margin: auto;
+  font-size: 16px;
+  font-weight: 640;
+}
+
+.masthead { border-bottom: 1px solid #dac9ac; }
+.masthead .brand {
+  display: flex;
+  align-items: center;
+  font: 680 28px/1.1 var(--font-display), Georgia, serif;
+  letter-spacing: -.035em;
+}
+.brand img { margin-right: 10px; }
+.brand span, .intro h1 span { color: #c5471d; }
+
+.masthead nav {
+  display: flex;
+  gap: clamp(16px, 3.5vw, 40px);
+  align-items: center;
+}
+.masthead a[aria-current] {
+  text-decoration: underline;
+  text-decoration-color: #c5471d;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.reading {
+  margin-inline: auto;
+  max-width: 900px;
+  padding-block: clamp(36px, 6.5vw, 75px);
+}
+.intro { margin-bottom: 32px; }
+.room h1, .room h2, .room h3 {
+  font-family: var(--font-display), Georgia, serif;
+  color: inherit;
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -.035em;
+  text-wrap: pretty;
+}
+.room h1 {
+  font-size: clamp(50px, 8vw, 84px);
+  letter-spacing: -.045em;
+  font-variation-settings: 'opsz' 65, 'SOFT' 48;
+}
+.intro p { font-size: clamp(18px, 2.2vw, 22px); letter-spacing: -.018em; color: #654f40; }
+.colophon { border-top: 1px solid #dac9ac; font-size: 15px; }
+.colophon a, .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+}
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.filters a {
+  padding: 6px 15px;
+  border-radius: 50px;
+  border: 1px solid #c9b795;
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 1.45;
+}
+.filters a:hover { background: #ffedc6; }
+.filters a[aria-current] { background: #39271b; border-color: #39271b; color: #fff9ef; }
+.empty { margin-top: 48px; }
+.empty a { text-decoration: underline; }
+
+.article { max-width: 740px; margin: auto; }
+.article h1 { margin-block: 20px; font-size: clamp(40px, 6vw, 65px); }
+.room .back {
+  font-size: 15px;
+  font-weight: 640;
+  color: var(--rust);
+}
+.back:hover { text-decoration: underline; text-underline-offset: 4px; }
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: #6c4e37;
+  font-size: 15px;
+  font-weight: 530;
+}
+.byline > :not(:last-child)::after {
+  content: '·';
+  margin-left: 12px;
+}
+.cover {
+  width: 100%;
+  margin-top: 36px;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.copy {
+  margin: 38px auto;
+  font-size: clamp(18px, 1.5vw, 20px);
+  color: #413128;
+  overflow-wrap: anywhere;
+}
+.copy :is(p, strong, ul, ol, li, blockquote) { color: inherit; line-height: 1.72; }
+.copy :is(h1,h2,h3) { margin: 1.45em 0 .5em; }
+.copy a:not([href^='#']) {
+  color: var(--rust);
+  font-weight: 580;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.copy blockquote { border-left-color: var(--rust); background-color: #faefd9; padding: 1px 24px; }
+.copy :not(pre) > code { color: #602913; background-color: #f5e8d2; }
+.copy img { border: none; }
+.copy hr { border-color: #decdb2; }
+.copy table { display: block; overflow-x: auto; }
+.related { margin-top: 56px; }
+.related h2 { font-size: 34px; margin: 0 0 15px; }
+.related a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border-top: 1px solid #decdb2;
+  padding-block: 24px;
+}
+.related svg { flex-shrink: 0; }
+.related h3 { font-size: 24px; margin-bottom: 9px; }
+.related p {
+  color: #55453a;
+  font-size: 16px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.loading div { height: 8rem; margin-bottom: 28px; border-radius: 8px; background: #f6ecd6; }
+.loading div:first-child { width: 65%; height: 4rem; }
+
+@media (max-width: 670px) {
+  .masthead { flex-direction: column; align-items: flex-start; gap: 14px; padding-block: 20px 12px; }
+  .masthead nav { width: 100%; font-size: 15px; justify-content: space-between; }
+  .masthead nav a { padding-block: 8px; }
+  .filters a { padding: 5px 11px; }
+  .byline { font-size: 13px; gap: 4px 7px; }
+  .byline > :not(:last-child)::after { margin-left: 7px; }
+}

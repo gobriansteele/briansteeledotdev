@@ -1,0 +1,180 @@
+.book {
+  margin: auto;
+  position: fixed;
+  width: min(640px, 93vw);
+  max-height: min(88dvh, 860px);
+  overscroll-behavior: contain;
+  color: var(--ink);
+  border-radius: 16px;
+  background: #fffaed;
+  box-shadow: 0 22px 140px #220b0780, 0 2px 3px #41160433;
+  line-height: 1.64;
+  font-size: clamp(16px, 1.27vw, 18px);
+  scrollbar-width: thin;
+  scrollbar-color: #bb987b transparent;
+}
+.book[open] { animation: present .32s cubic-bezier(.18,.84,.27,1); }
+.book::backdrop {
+  background: #25170773;
+  backdrop-filter: blur(5px);
+}
+@keyframes present {
+  from { opacity: 0; transform: translateY(24px) rotate(-1deg) scale(.97); }
+}
+
+.page {
+  --gutter: clamp(23px, 5vw, 46px);
+  padding: 0 var(--gutter);
+  display: flow-root;
+}
+.close {
+  float: right;
+  display: grid;
+  place-items: center;
+  position: sticky;
+  z-index: 2;
+  top: 16px;
+  margin: 23px -12px 0 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background-color: var(--paper);
+  border: 1px solid #c6a588;
+}
+.close:hover { background-color: #f6dfbe; }
+.section {
+  padding: 36px 0 30px;
+}
+.section[data-open="false"] { display: none; }
+.section h2 {
+  margin: 0 0 24px;
+  font: 650 clamp(38px, 6vw, 52px)/1 var(--font-display), Georgia, serif;
+  letter-spacing: -.035em;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-right: 38px;
+  outline: none;
+}
+.section h2 svg { color: var(--rust); flex-shrink: 0; }
+.bio p + p { margin-top: 16px; }
+.bio a {
+  text-decoration: underline;
+  text-decoration-color: #b4542a;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  font-weight: 630;
+}
+.photo {
+  float: right;
+  transform: rotate(4deg);
+  width: 32%;
+  margin: 8px 6px 20px 25px;
+  padding: 8px 8px 4px;
+  box-shadow: 1px 2px 7px #4f331a36;
+  background-color: #fffefa;
+}
+.photo::before {
+  content: '';
+  width: 52%;
+  height: 22px;
+  position: absolute;
+  background: #d9bd858c;
+  top: -8px;
+  left: 26%;
+  transform: rotate(-8deg);
+}
+.photo img { aspect-ratio: 1; object-fit: cover; }
+.photo figcaption {
+  margin-top: .2em;
+  font: 600 clamp(16px, 3.5vw, 24px)/1.2 var(--font-hand), cursive;
+  text-align: center;
+}
+
+.areas { margin-top: 24px; }
+.areas h3, .job strong, .contacts strong {
+  display: block;
+  font: 600 1.4em/1.2 var(--font-display), Georgia, serif;
+  letter-spacing: -.035em;
+  margin-bottom: 4px;
+  color: inherit;
+}
+.areas h3 { font-size: 1.9em; }
+.areas dl div { margin-top: 14px; }
+.areas dt { font-weight: 700; }
+.job, .contacts a { border-top: 1px solid #decdb2; }
+.job summary, .contacts a {
+  padding: 18px 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: .92em;
+}
+.job summary { cursor: pointer; justify-content: space-between; }
+.job summary::-webkit-details-marker { display: none; }
+.job summary svg, .contacts svg { flex-shrink: 0; }
+.job[open] summary svg { transform: rotate(45deg); }
+.job p { font-size: .94em; }
+.job ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 16px 0 24px;
+  color: #7f4120;
+  font-weight: 650;
+  font-size: .8em;
+}
+.date {
+  display: block;
+  color: var(--rust);
+  font-size: 13px;
+  margin-bottom: 4px;
+  font-weight: 650;
+}
+.contacts { margin-top: 26px; }
+.contacts a:last-child { padding-bottom: 0; }
+.contacts span { overflow-wrap: anywhere; }
+.contacts svg:last-child { margin-left: auto; }
+.contacts svg:first-child { color: var(--rust); }
+.turn {
+  clear: both;
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #cdb9a3;
+  padding: 10px 0 14px;
+}
+.turn a, .page .more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 680;
+  min-height: 44px;
+  font-size: .95em;
+}
+.page a:hover, .job summary:hover { color: var(--rust); }
+.page .more {
+  padding: 8px 22px;
+  border-radius: 99px;
+  background-color: var(--ink);
+  color: var(--paper);
+}
+.page .more:hover { background-color: var(--rust); color: var(--paper); }
+
+@media (max-width: 520px) {
+  .book { border-radius: 12px; }
+  .section { padding-top: 26px; }
+  .section h2 { gap: 10px; }
+  .photo { width: 38%; margin-left: 16px; }
+  .close { margin-top: 19px; }
+}
+
+@media (scripting: none), print {
+  .book, .section[data-open="false"] {
+    position: static;
+    display: block;
+    max-height: none;
+    box-shadow: none;
+  }
+  .close, .turn { display: none; }
+}

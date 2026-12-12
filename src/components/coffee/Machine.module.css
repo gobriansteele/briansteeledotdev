@@ -1,0 +1,292 @@
+/* The painted gauge rims, spouts and lights are registration points for the
+   moving parts. Both compositions use the same animations. */
+.machine {
+  --center: 54.2%;
+  --cup: 67.1%;
+  --dial: 5.68%;
+  --angle: -130deg;
+  pointer-events: none;
+}
+
+.machine svg:not(.ticket svg, .note svg) { position: absolute; }
+
+.toggle {
+  position: absolute;
+  pointer-events: auto;
+  left: 44.14%;
+  top: 63%;
+  transform: translate(-50%, -50%);
+  width: max(44px, 3.55cqw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.toggle:hover { box-shadow: inset 0 0 0 2px var(--paper), 0 0 8px #ffb11f; }
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.65cqw;
+  height: 4.76cqh;
+  background: var(--art, url('/coffee-bar.webp')) no-repeat;
+  background-size: 100cqw 100cqh;
+  background-position: -42.815cqw -60.62cqh;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: transform .23s;
+}
+
+[data-evening=true] .toggle::after { transform: translate(-50%, -50%) rotateX(180deg); }
+
+[data-evening=true] .light { opacity: 1; box-shadow: 0 0 14px 5px #ffaf34; }
+[data-evening=true] :is(.pump, .steam) { filter: sepia(.2) saturate(1.5); }
+
+.pump, .steam {
+  width: var(--dial);
+  height: 10.1%;
+  top: 43.16%;
+  transform: translate(-50%, -50%);
+  fill: #281b0f;
+  font: 700 10px var(--font-body), sans-serif;
+}
+.pump { left: 62.84%; }
+.steam { left: 45.72%; --angle: -23deg; }
+.needle {
+  transform-origin: 50% 50%;
+  transform: rotate(var(--angle));
+}
+.light {
+  position: absolute;
+  width: 1.08%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  left: 44.14%;
+  top: 58%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 12px #ff9d00, inset 0 0 8px #ffd85a;
+  opacity: .5;
+}
+
+.pour {
+  top: 58.1%;
+  left: var(--center);
+  transform: translateX(-50%);
+  width: 7.35%;
+  height: 5%;
+  overflow: visible;
+}
+
+.stream { transform: scaleY(0); }
+.crema, .drop { opacity: 0; }
+.vapor {
+  bottom: 37.3%;
+  left: var(--center);
+  width: 6.6%;
+  transform: translateX(-50%);
+  overflow: visible;
+  filter: blur(2px);
+}
+.vapor path { stroke: #fff; stroke-width: 5; opacity: 0; }
+
+.machine[data-shot="brewing"] .pump .needle { animation: pressure 2.85s ease-in-out; }
+.machine[data-shot="brewing"] .steam .needle { animation: heat 2.85s ease-out; }
+.machine[data-shot="brewing"] .light { animation: glow .45s ease infinite alternate; }
+.machine[data-shot="brewing"] .stream { animation: extract 2.35s .38s ease-in-out; }
+.machine[data-shot="brewing"] .drop { animation: drop .2s 2.57s ease-in; }
+.machine[data-shot="brewing"] .crema { animation: fill 1.9s .6s ease both; }
+.machine[data-shot="ready"] .crema { opacity: 1; }
+.machine[data-shot="ready"] .vapor path { animation: rise 2.7s ease-out infinite; }
+.machine[data-shot="ready"] .vapor path:nth-child(2) { animation-delay: -.95s; }
+.machine[data-shot="ready"] .vapor path:last-child { animation-delay: -1.7s; }
+
+@keyframes pressure {
+  0%, 100% { transform: rotate(-130deg); }
+  15% { transform: rotate(26deg); }
+  22%, 43%, 68%, 90% { transform: rotate(14deg); }
+  35%, 52%, 75% { transform: rotate(19deg); }
+}
+@keyframes heat {
+  35% { transform: rotate(-6deg); }
+  65% { transform: rotate(-11deg); }
+}
+@keyframes glow {
+  to { background: #fff8a1; box-shadow: 0 0 19px 5px #ffb11f; opacity: 1; }
+}
+@keyframes extract {
+  0%, 100% { transform: scaleY(0); }
+  10%, 89% { transform: scaleY(1); }
+}
+@keyframes drop {
+  0% { opacity: 1; }
+  92% { opacity: 1; transform: translateY(42px); }
+  100% { opacity: 0; transform: translateY(45px); }
+}
+@keyframes fill {
+  0% { transform: translateY(4px) scaleY(.48); transform-origin: center 85%; }
+  100% { opacity: 1; }
+}
+@keyframes rise {
+  0% { opacity: 0; transform: translateY(24px) scale(.72); }
+  30% { opacity: .54; }
+  100% { opacity: 0; transform: translate(-8px,-34px) scale(1.13); }
+}
+
+.brew {
+  position: absolute;
+  top: var(--cup);
+  left: var(--center);
+  width: 10.6%;
+  height: 15%;
+  transform: translate(-45%, -50%);
+  pointer-events: auto;
+  border-radius: 40%;
+}
+.brew[aria-disabled="true"] { cursor: progress; }
+.brew::before {
+  content: '';
+  position: absolute;
+  bottom: 95%;
+  left: 0;
+  width: 100%;
+  height: 206%;
+}
+
+.note {
+  position: absolute;
+  top: 101%;
+  left: 80%;
+  width: max-content;
+  font: 660 clamp(23px, 2.08cqw, 44px)/1.05 var(--font-hand), cursive;
+  transform: rotate(-6deg);
+  color: #fff8df;
+  text-shadow: 0 1px 2px #361303, 0 2px 6px #240900, 0 0 10px #241409;
+  transition: transform .25s;
+}
+
+.note svg {
+  position: absolute;
+  width: 52%;
+  right: 94%;
+  bottom: 37%;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px #381500);
+}
+
+.brew:hover .note, .brew:focus-visible .note {
+  transform: translateY(-4px) rotate(-9deg) scale(1.06);
+}
+
+[data-labels=false] .brew:not(:hover,:focus-visible) .note { opacity: 0; }
+
+.result {
+  position: absolute;
+  left: var(--center);
+  top: 82%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+
+.ticket {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  padding: 4px 8px 4px 18px;
+  background: #fff9e9;
+  box-shadow: 0 3px 1px #36130355, 0 8px 21px #28120042;
+  border-radius: 4px;
+  width: max-content;
+  max-width: min(86vw, 380px);
+  gap: 12px;
+  transform: rotate(-3deg);
+  animation: issue .36s ease-out;
+}
+.ticket a {
+  font: 660 clamp(17px,1.4cqw,22px)/1.35 var(--font-display), serif;
+  letter-spacing: -.035em;
+  padding: 8px 0;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.ticket a:hover { text-decoration: underline; }
+.ticket svg { display: inline-block; vertical-align: middle; }
+.ticket button {
+  width: 42px;
+  height: 42px;
+  border-radius: 100%;
+  background-color: #f5dec0;
+  flex-shrink: 0;
+}
+.ticket button:hover { background: #ffcd89; }
+.ticket span {
+  display: block;
+  font: 700 11px/1.6 var(--font-body), sans-serif;
+  text-transform: uppercase;
+  color: var(--rust);
+  letter-spacing: .065em;
+}
+@keyframes issue {
+  from { opacity: 0; transform: translateY(-20%) rotate(0); }
+}
+
+@media (max-aspect-ratio: 11/10) {
+  .machine { --center: 51.35%; --cup: 65.4%; --dial: 9.72%; }
+  .pump, .steam { top: 52.42%; height: 5.5%; }
+  .pump { left: 65.99%; }
+  .steam { left: 36.73%; }
+  .light { left: 34.06%; top: 60.37%; width: 1.8%; }
+  .toggle { left: 34.06%; top: 63.1%; width: max(40px, 5cqw); }
+  .toggle::after {
+    background-image: var(--art, url('/coffee-bar-portrait.webp'));
+    width: 4.32cqw;
+    height: 2.45cqh;
+    background-position: -31.9cqw -61.875cqh;
+  }
+  .pour { width: 12.35%; top: 60.35%; height: 2.75%; }
+  .vapor { width: 12%; bottom: 37.4%; }
+  .brew { width: 17.5%; height: 8.6%; }
+  .note { top: 107%; left: 77%; font-size: clamp(24px, 4.5cqw, 40px); }
+  .result { top: 75.5%; }
+}
+
+@media (max-height: 580px) and (aspect-ratio > 11/10) {
+  .note { font-size: 19px; }
+  /* The scene extends beyond the frame. Keep the ticket inside the visible counter. */
+  .result {
+    top: auto;
+    bottom: calc((100% - var(--bar-height)) / 2 + 14px);
+    transform: translateX(-50%);
+  }
+  .ticket { padding-block: 0; transform: rotate(-2deg); }
+  .ticket a { padding-block: 4px; }
+}
+
+@media (aspect-ratio > 11/10) and ((max-width: 760px) or (max-height: 330px)) {
+  .result {
+    left: 50%;
+    width: var(--bar-width);
+    display: flex;
+    justify-content: center;
+    padding-inline: var(--pad) 116px;
+  }
+  .ticket { max-width: min(380px, 100%); gap: 8px; padding-left: 12px; }
+  .ticket a { font-size: 15px; line-height: 1.2; }
+  .ticket span { font-size: 10px; line-height: 1.25; }
+}
+
+@media (aspect-ratio > 11/10) and ((max-height: 270px) or (max-width: 460px)) {
+  .ticket { padding-block: 3px; }
+  .ticket span { display: none; }
+  .ticket a {
+    padding-block: 0;
+    font-size: 14px;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+}
