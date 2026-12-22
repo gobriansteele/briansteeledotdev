@@ -18,6 +18,11 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
 
+## The café
+
+The home page is a 3D coffee shop you walk into. See [scripts/cafe/README.md](scripts/cafe/README.md)
+for how the room is modelled, lit and rebuilt.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

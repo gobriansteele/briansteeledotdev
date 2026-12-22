@@ -38,13 +38,13 @@ export const metadata: Metadata = {
     siteName: 'Brian Steele',
     title: 'Brian Steele - Head of Engineering at Honor Education',
     description: 'Head of Engineering at Honor Education. Writing about AI, leadership, and software engineering.',
-    images: [{ url: 'https://briansteele.dev/coffee-bar.webp', alt: 'A sunlit espresso bar in Minneapolis' }],
+    images: [{ url: 'https://briansteele.dev/cafe/card.jpg', width: 1200, height: 630, alt: 'A green corner coffee shop in Minneapolis with “Brian Steele” over the door' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Brian Steele',
     description: 'Head of Engineering at Honor Education',
-    images: ['https://briansteele.dev/coffee-bar.webp'],
+    images: ['https://briansteele.dev/cafe/card.jpg'],
   },
   robots: {
     index: true,

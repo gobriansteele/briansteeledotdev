@@ -161,6 +161,16 @@
 }
 .page .more:hover { background-color: var(--rust); color: var(--paper); }
 
+/* In the café a page opens beside what you walked over to look at. */
+:global(html[data-cafe]) .book::backdrop { background: #1d0f0438; backdrop-filter: none; }
+@media (min-width: 960px) and (min-aspect-ratio: 5/4) {
+  :global(html[data-cafe]) .book { width: min(620px, 45vw); margin: auto clamp(20px, 3.4vw, 64px) auto auto; }
+  :global(html[data-cafe]) .book::backdrop { background: linear-gradient(90deg, transparent 40%, #1d0f0466); }
+}
+@media (max-aspect-ratio: 11/10) {
+  :global(html[data-cafe]) .book { margin: auto auto 14px; max-height: 66dvh; }
+}
+
 @media (max-width: 520px) {
   .book { border-radius: 12px; }
   .section { padding-top: 26px; }

@@ -1,9 +1,9 @@
 import Link from 'next/link'
 import { ArrowUpRight, RotateCcw } from 'lucide-react'
-import { Suspense, use, useEffect, useRef, useState } from 'react'
+import { Suspense, use } from 'react'
 import type { PostPreview } from '@/types/blog'
 import type { PlaySound } from './useMachineSound'
-import { read, write } from '@/lib/bar'
+import { useShot } from './useShot'
 import styles from './Machine.module.css'
 
 function Gauge({ pump = false }: { pump?: boolean }) {
@@ -60,6 +60,40 @@ function ReadingSuggestion({ suggestions, number, label }: SuggestionProps) {
   )
 }
 
+export function BrewNote({ shot, seconds }: { shot: string, seconds: number }) {
+  if (shot === 'ready') return null
+  return (
+    <span className={styles.note}>
+      {shot === 'brewing' ? `Brewing… ${seconds}s` : 'Pull a shot'}
+      <svg viewBox="0 0 70 58" fill="none" aria-hidden="true">
+        <path d="M65 53C54 56 31 42 35 29C38 17 54 25 44 34C33 43 10 32 6 6M2 17L6 5L17 13" />
+      </svg>
+    </span>
+  )
+}
+
+interface TicketProps {
+  suggestions: Suggestions
+  number: number
+  pulled: number
+  seconds: number
+  reset: () => void
+}
+
+export function Ticket({ suggestions, number, pulled, seconds, reset }: TicketProps) {
+  return (
+    <div className={styles.ticket}>
+      <Suspense fallback={<Link href="/blog">All posts</Link>}>
+        <ReadingSuggestion suggestions={suggestions} number={number}
+          label={`To go with shot no. ${pulled} · ${seconds}s`} />
+      </Suspense>
+      <button type="button" onClick={reset} aria-label="Reset espresso machine" title="Reset espresso machine">
+        <RotateCcw size={18} />
+      </button>
+    </div>
+  )
+}
+
 interface MachineProps {
   play: PlaySound
   changeLight: () => void
@@ -67,43 +101,7 @@ interface MachineProps {
 }
 
 export function Machine({ play, changeLight, suggestions }: MachineProps) {
-  const [shot, setShot] = useState<'idle' | 'brewing' | 'ready'>('idle')
-  const [number, setNumber] = useState(0)
-  // The pour is three seconds of animation standing in for a real 25 to 30 second shot.
-  const [seconds, setSeconds] = useState(0)
-  const [pulled, setPulled] = useState(0)
-  const timer = useRef<number | undefined>(undefined)
-  const clock = useRef<number | undefined>(undefined)
-  useEffect(() => () => {
-    window.clearTimeout(timer.current)
-    window.clearInterval(clock.current)
-  }, [])
-
-  function pour() {
-    if (shot === 'brewing') return
-    play('brew')
-    setNumber(previous => previous + 1)
-    setShot('brewing')
-
-    const total = (Number(read('shots')) || 0) + 1
-    write('shots', String(total))
-    setPulled(total)
-
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const duration = reduce ? 0 : 2950
-    const shotTime = 25 + Math.floor(Math.random() * 6)
-    const started = performance.now()
-    window.clearInterval(clock.current)
-    setSeconds(reduce ? shotTime : 0)
-    if (!reduce) {
-      clock.current = window.setInterval(() => {
-        const progress = Math.min(1, (performance.now() - started) / duration)
-        setSeconds(Math.round(shotTime * progress))
-        if (progress === 1) window.clearInterval(clock.current)
-      }, 90)
-    }
-    timer.current = window.setTimeout(() => setShot('ready'), duration)
-  }
+  const { shot, number, seconds, pulled, pour, reset } = useShot(play, 'brew', 2950)
 
   return (
     <div className={styles.machine} data-shot={shot}>
@@ -135,27 +133,10 @@ export function Machine({ play, changeLight, suggestions }: MachineProps) {
       </div>
       <button type="button" className={styles.brew} onClick={pour}
         aria-disabled={shot === 'brewing'} aria-label={shot === 'ready' ? 'Pull another shot' : 'Pull a shot'}>
-        {shot !== 'ready' && (
-          <span className={styles.note}>
-            {shot === 'brewing' ? `Brewing… ${seconds}s` : 'Pull a shot'}
-            <svg viewBox="0 0 70 58" fill="none" aria-hidden="true">
-              <path d="M65 53C54 56 31 42 35 29C38 17 54 25 44 34C33 43 10 32 6 6M2 17L6 5L17 13" />
-            </svg>
-          </span>
-        )}
+        <BrewNote shot={shot} seconds={seconds} />
       </button>
       <div role="status" className={styles.result}>
-        {shot === 'ready' && (
-          <div className={styles.ticket}>
-            <Suspense fallback={<Link href="/blog">All posts</Link>}>
-              <ReadingSuggestion suggestions={suggestions} number={number}
-                label={`To go with shot no. ${pulled} · ${seconds}s`} />
-            </Suspense>
-            <button type="button" onClick={() => setShot('idle')} aria-label="Reset espresso machine" title="Reset espresso machine">
-              <RotateCcw size={18} />
-            </button>
-          </div>
-        )}
+        {shot === 'ready' && <Ticket suggestions={suggestions} number={number} pulled={pulled} seconds={seconds} reset={reset} />}
       </div>
     </div>
   )

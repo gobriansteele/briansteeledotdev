@@ -8,6 +8,7 @@ function loadSounds() {
     handle: new Audio('/sounds/handle.wav'),
     steam: new Audio('/sounds/steam.wav'),
     brew: new Audio('/sounds/brew.wav'),
+    pour: new Audio('/sounds/pour.wav'),
   }
 }
 
