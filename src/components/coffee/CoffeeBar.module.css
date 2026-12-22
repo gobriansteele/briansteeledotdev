@@ -181,22 +181,25 @@
   font-weight: 650;
 }
 
-.menu a {
+.menu :is(a, button) {
   display: flex;
+  width: 100%;
+  text-align: left;
   align-items: center;
   gap: .75em;
   padding: 12px 16px;
   border-radius: 12px;
 }
 
-.menu a:last-child {
-  border-top: 1px solid #ddc9ab;
-  margin-top: 4px;
+.menu a:last-of-type {
+  border-block: 1px solid #ddc9ab;
+  border-radius: 0;
+  margin-block: 4px;
   justify-content: space-between;
   color: #813312;
 }
 
-.menu a:hover { background: #f7e2bb; }
+.menu :is(a, button):hover { background: #f7e2bb; }
 
 /* Labels are positioned relative to the hardware, so the whole assembly
    stays registered with the painting as it crops to the viewport. */
@@ -444,6 +447,22 @@
   animation: clouding 1.2s ease-out backwards;
 }
 
+/* The paintings are of summer. For the rest of the year, the trees behind the
+   glass are repainted (scripts/window-seasons.py) and laid over the same spot. */
+.season {
+  position: absolute;
+  inset: 3.19% 0 auto 85.29%;
+  height: 62.17%;
+  pointer-events: none;
+  background: var(--view, none) 0 0 / 100% 100% no-repeat;
+}
+:global(html[data-season=fall]) .season { --view: url('/window/fall.webp'); }
+:global(html[data-season=winter]) .season,
+:global(html:is([data-season=spring], [data-season=summer])) .season[data-late-snow=true] { --view: url('/window/winter.webp'); }
+:global(html[data-season=fall][data-evening=true]) .season { --view: url('/window/fall-evening.webp'); }
+:global(html[data-season=winter][data-evening=true]) .season,
+:global(html[data-evening=true]:is([data-season=spring], [data-season=summer])) .season[data-late-snow=true] { --view: url('/window/winter-evening.webp'); }
+
 .weather::before, .weather::after {
   content: '';
   position: absolute;
@@ -588,6 +607,7 @@
   min-height: 44px;
 }
 
+.location, .hints { white-space: nowrap; }
 .hints { pointer-events: auto; }
 .hints:hover { text-decoration: underline; text-underline-offset: 4px; }
 
@@ -653,6 +673,13 @@
     height: 53.83%;
     mask-image: url('/window-glass-portrait.png');
   }
+  .season { inset: 5.98% 0 auto 96.17%; height: 53.83%; }
+  :global(html[data-season=fall]) .season { --view: url('/window/fall-portrait.webp'); }
+  :global(html[data-season=winter]) .season,
+  :global(html:is([data-season=spring], [data-season=summer])) .season[data-late-snow=true] { --view: url('/window/winter-portrait.webp'); }
+  :global(html[data-season=fall][data-evening=true]) .season { --view: url('/window/fall-portrait-evening.webp'); }
+  :global(html[data-season=winter][data-evening=true]) .season,
+  :global(html[data-evening=true]:is([data-season=spring], [data-season=summer])) .season[data-late-snow=true] { --view: url('/window/winter-portrait-evening.webp'); }
   .slip, .outside {
     inset: auto auto calc(max(2.7dvh, 12px) + 60px) 50%;
     translate: -50%;
@@ -758,8 +785,8 @@
     top: calc(var(--top) + 44px);
     max-height: calc(100dvh - var(--top) - 56px);
   }
-  .menu a { padding: 10px 12px; min-height: 44px; }
-  .menu a:last-child { grid-column: 1 / -1; }
+  .menu :is(a, button) { padding: 10px 12px; min-height: 44px; }
+  .menu a:last-of-type { grid-column: 1 / -1; }
 }
 
 @media (max-width: 540px) and (aspect-ratio > 11/10) {
@@ -769,6 +796,35 @@
   .wand, .handle { --run: 4cqw; }
 }
 
+/* In the café the room is the page: the painting stands aside, the shop's own
+   sign says whose it is until you reach the counter, and it fills any screen. */
+:global(html[data-cafe]) .scene { display: none; }
+:global(html[data-cafe]) .bar { max-width: none; box-shadow: none; --bar-width: 100vw; background: #173f35; }
+/* Its wall stays pale under the lamps, so the name stays dark after hours. */
+:global(html[data-cafe][data-evening=true]) .bar :is(.intro, .intro h1) { color: var(--ink); }
+:global(html[data-cafe][data-evening=true]) .bar :is(.hello, .intro h1 span, .intro a:hover) { color: var(--rust); }
+:global(html[data-cafe][data-evening=true]) .bar .intro a { text-decoration-color: #b64c21; }
+.intro { transition: opacity .7s, visibility 0s, translate .7s cubic-bezier(.2,.8,.3,1); }
+:is(:global(html[data-cafe=street]) .bar:not([data-at=bar]), :global(html[data-cafe]) .bar:is([data-at=room], :has(dialog[open]))) .intro {
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 14px;
+  transition-delay: 0s, .7s, 0s;
+}
+
+@media (max-width: 640px) and (max-aspect-ratio: 11/10) {
+  :global(html[data-cafe]) .bar .intro h1 { font-size: min(12.4vw, 8.2dvh); }
+  /* Three things share the footer here, so the last keeps only its eye. */
+  :global(html[data-cafe]) .bar .hints:nth-last-child(1):nth-child(n+3) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :global(html[data-cafe]) .bar .hints:nth-last-child(1):nth-child(n+3) { min-width: 40px; justify-content: center; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bar *, .bar *::after, .bar *::before { animation: none !important; transition: none !important; }
 }
@@ -776,5 +832,5 @@
 @media (scripting: none), print {
   .bar { height: auto; background: #fffaef; overflow: visible; }
   .scene, .base, .tools { display: none; }
-  .intro { position: static; padding: 2em 5%; }
+  .bar .intro.intro { position: static; padding: 2em 5%; opacity: 1; visibility: visible; }
 }

@@ -79,6 +79,43 @@ export function useLabelsHidden() {
   return [hidden, setHidden] as const
 }
 
+/** Which bar to show: the café you walk into (from the street, or already at
+ *  the counter), or null for the painting. Decided before first paint in
+ *  light-script.ts. */
+export type Entrance = 'street' | 'bar'
+
+/** Undefined until the page is live: the server can't know which bar you'll get. */
+export function useEntrance() {
+  return useSyncExternalStore<Entrance | null | undefined>(
+    subscribe,
+    () => (document.documentElement.dataset.cafe as Entrance | undefined) ?? null,
+    () => undefined,
+  )
+}
+
+/** The visitor's own choice of bar. It outranks every automatic one. */
+export function chooseView(view: 'cafe' | 'painting') {
+  if (view === 'cafe') document.documentElement.dataset.cafe = 'street'
+  else delete document.documentElement.dataset.cafe
+  write('view', view)
+}
+
+/** The café couldn't open here, so fall back to the painting for this visit. */
+export function closeCafe() {
+  delete document.documentElement.dataset.cafe
+  window.dispatchEvent(new Event(CHANGE))
+}
+
+/** You've walked in once this visit: next time you're already at the counter. */
+export function rememberArrival() {
+  document.documentElement.dataset.cafe = 'bar'
+  try {
+    window.sessionStorage.setItem('arrived', '1')
+  } catch {
+    // Private browsing: they'll get the walk again, which is no hardship.
+  }
+}
+
 export const CARD_SIZE = 8
 
 export function punches(stored: string | null): string[] {
