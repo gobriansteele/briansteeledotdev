@@ -27,7 +27,7 @@ const shots = {
     fov: [52, 56, 62, 58, 54, 50],
     places: {
       about: { at: v(-1.0, 1.5, -3.75), look: v(-3.8, 1.35, -3.85), fov: 58 },
-      experience: { at: v(-2.68, 2.12, -4.05), look: v(-2.73, 1.86, -7.5), fov: 57 },
+      experience: { at: v(-2.72, 2.1, -4.72), look: v(-2.73, 1.78, -7.5), fov: 69 },
       'recent-posts': { at: v(1.55, 1.55, -2.3), look: v(2.8, .95, -2.5), fov: 60 },
       contact: { at: v(-1.8, 1.4, -4.05), look: v(-3.0, .62, -4.28), fov: 56 },
     },

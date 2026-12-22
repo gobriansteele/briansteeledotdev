@@ -200,7 +200,7 @@
 @media (max-aspect-ratio: 11/10) {
   .leftKnob { --run: 15cqw; --slope: 246deg; }
   .rightKnob { --run: 15cqw; --slope: -66deg; }
-  .wand { --run: 12cqw; --slope: 110deg; }
+  .wand { --run: 12cqw; --slope: 84deg; }
   .handle { --run: 13cqw; --slope: 66deg; }
   .line > span, :is(.leftKnob, .wand) .line > span {
     translate: 0;

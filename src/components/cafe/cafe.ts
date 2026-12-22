@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, Color, CubeCamera, DirectionalLight, HalfFloatType, MathUtils, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
+  BufferAttribute, Color, CubeCamera, DirectionalLight, DoubleSide, HalfFloatType, MathUtils, Mesh, MeshBasicMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
   PMREMGenerator, Scene, TextureLoader, Vector3, WebGLCubeRenderTarget, WebGLRenderer, type BufferGeometry, type MeshStandardMaterial, type Points,
   type ShaderMaterial, type Texture,
 } from 'three'
@@ -128,6 +128,9 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
       materials.set(key, material)
     }
     object.material = material
+    // Shadows normally come from faces turned away from the sun. For the walls that's
+    // the inner skin alone, and light creeps round its edges, so the outer one helps.
+    if (surface === 'brick' && zone === 'room') material.shadowSide = DoubleSide
     if (surface === 'window' || surface === 'glass') panes.push(material as MeshStandardMaterial)
     const solid = zone !== 'far' && !material.transparent && !['bulb', 'opal', 'neon', 'upper-pane'].includes(surface)
     object.castShadow = solid && !['floor', 'ceiling', 'pavement', 'runner'].includes(surface)
@@ -271,7 +274,12 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
     if (twinkle) twinkle.material.uniforms.uPixels.value = density
   }
   resize()
-  const watcher = new ResizeObserver(resize)
+  /** Resizing wipes the canvas, so fill it again before the browser shows it. */
+  function refit() {
+    resize()
+    if (count) draw(0)
+  }
+  const watcher = new ResizeObserver(refit)
   watcher.observe(canvas.parentElement!)
 
   walk.calm(options.calm)
@@ -380,11 +388,11 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
       if (density < 1.05) plain = true
       settled = true
       slow = quick = 0
-      resize()
+      refit()
     } else if (quick > 200 && !settled && density < finest && walk.arrived) {
       density = finest
       slow = quick = 0
-      resize()
+      refit()
     }
   }
   const touch = () => { touched = performance.now() }
