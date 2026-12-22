@@ -591,6 +591,7 @@
   min-height: 44px;
 }
 
+.location, .hints { white-space: nowrap; }
 .hints { pointer-events: auto; }
 .hints:hover { text-decoration: underline; text-underline-offset: 4px; }
 
@@ -786,6 +787,19 @@
   visibility: hidden;
   translate: 0 14px;
   transition-delay: 0s, .7s, 0s;
+}
+
+@media (max-width: 640px) and (max-aspect-ratio: 11/10) {
+  :global(html[data-cafe]) .bar .intro h1 { font-size: min(12.4vw, 8.2dvh); }
+  /* Three things share the footer here, so the last keeps only its eye. */
+  :global(html[data-cafe]) .bar .hints:nth-last-child(1):nth-child(n+3) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :global(html[data-cafe]) .bar .hints:nth-last-child(1):nth-child(n+3) { min-width: 40px; justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -46,7 +46,7 @@ export function createMachine(find: (name: string) => Object3D, light: Light) {
       uniform float uTime, uFlow; uniform vec3 uDaylight, uLamp; varying float vAt; varying vec3 vN;
       void main() {
         if (1. - vAt > uFlow) discard;
-        vec3 color = mix(vec3(.10, .035, .010), vec3(.55, .24, .06), .30 + .30 * sin(vAt * 40. + uTime * 24.) + .35 * pow(max(vN.x, 0.), 2.));
+        vec3 color = mix(vec3(.09, .030, .008), vec3(.50, .21, .05), .34 + .10 * sin(vAt * 13. + uTime * 17.) + .38 * pow(max(vN.x, 0.), 2.));
         float gloss = pow(max(dot(normalize(vN), normalize(vec3(.5, .4, .8))), 0.), 24.);
         gl_FragColor = vec4(color * (.25 + uDaylight.g * .30 + uLamp.r * .5) + gloss * .5, 1.);
       }`,

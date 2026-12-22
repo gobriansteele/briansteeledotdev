@@ -227,7 +227,7 @@ def trees():
         house((x, BACK + d, -7.4 - d * .06), rng.uniform(0, 180), rng.uniform(1.6, 2.4))
     # Over the road from the window seat: a snowbank's worth of verge and the neighbours.
     plane('verge', (5.4, 70), (-40, BACK + 1.2), -.42, 'ground', '', scale=99)
-    for x, y, turn, s in ((21.5, -4.5, 86, 2.7), (22.6, 1.8, 94, 2.9), (21.2, 8.2, 88, 2.6), (24.8, -11.5, 80, 3.0)):
+    for x, y, turn, s in ((28.5, -4.5, 86, 2.7), (29.6, 1.8, 94, 2.9), (28.2, 8.2, 88, 2.6), (31.8, -11.5, 80, 3.0)):
         house((x, y, -.45), turn, s)
     plane('riverbank', (-300, 700), (BACK + .5, 420), -15, 'ground', '', scale=99)
 

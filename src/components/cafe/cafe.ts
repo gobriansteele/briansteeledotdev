@@ -193,6 +193,14 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   light.uProbe.value.copy(probes.room.at)
   const indoors: MeshStandardMaterial[] = [], outdoors: MeshStandardMaterial[] = []
   for (const [key, material] of materials) if ('envMap' in material) (key.split('|')[2] === 'street' ? outdoors : indoors).push(material as MeshStandardMaterial)
+  function wear(which: 'room' | 'street') {
+    const probe = probes[which]
+    probe.env = blur.fromCubemap(probe.cube.texture, probe.env)
+    for (const material of which === 'room' ? indoors : outdoors) {
+      if (material.envMap !== probe.env.texture) { material.envMap = probe.env.texture; material.needsUpdate = true }
+    }
+    if (which === 'room') scene.environment = probe.env.texture
+  }
   function reflect(which: 'room' | 'street') {
     const probe = probes[which]
     const eye = new CubeCamera(.05, 900, probe.cube)
@@ -201,11 +209,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
     for (const [o] of shown) o.visible = false
     eye.update(renderer, scene)
     for (const [o, visible] of shown) o.visible = visible
-    probe.env = blur.fromCubemap(probe.cube.texture, probe.env)
-    for (const material of which === 'room' ? indoors : outdoors) {
-      if (material.envMap !== probe.env.texture) { material.envMap = probe.env.texture; material.needsUpdate = true }
-    }
-    if (which === 'room') scene.environment = probe.env.texture
+    wear(which)
   }
 
   // --- State --------------------------------------------------------------------------
@@ -216,10 +220,14 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   const mood = copyMood(target)
   prints.setWeather(weather)
 
+  let shadowed = false
   function relight() {
     applyMood(mood, light, outside, season)
     sun.intensity = Math.PI * 1.55 * mood.sun
-    sun.visible = mood.sun > .004
+    // Dimmed, never removed: taking a light away recompiles every material.
+    const shining = mood.sun > .004
+    if (shining && !shadowed) renderer.shadowMap.needsUpdate = true
+    shadowed = shining
     beams.uniforms.uBeam.value = mood.beam
     beams.group.visible = mood.beam > .01
     falling.uniforms.uFall.value = Math.max(mood.snow, mood.rain)
@@ -318,7 +326,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
       hands.hour.rotation.z = -(minutes / 720) * Math.PI * 2
       hands.minute.rotation.z = -(minutes / 60) * Math.PI * 2
     }
-    if (moved || count < 3) renderer.shadowMap.needsUpdate = sun.visible
+    if (moved || count < 3) renderer.shadowMap.needsUpdate = shadowed
 
     // Refresh reflections while the light is changing, and once more when it's done.
     sinceReflect += dt
@@ -396,11 +404,19 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   document.addEventListener('visibilitychange', visibility)
 
   // Compile everything before anyone sees a frame, so the first step isn't a stumble.
-  await renderer.compileAsync(scene, camera)
+  // Reflections start out blank but in place, and every pass draws to a linear
+  // target rather than the screen, so each material is only ever built once.
+  for (const which of ['room', 'street'] as const) {
+    renderer.initRenderTarget(probes[which].cube)
+    wear(which)
+  }
+  renderer.setRenderTarget(probes.room.cube)
+  const compiled = renderer.compileAsync(scene, camera)
+  renderer.setRenderTarget(null)
+  await compiled
   renderer.shadowMap.needsUpdate = true
   reflect('room')
   reflect('street')
-  await renderer.compileAsync(scene, camera)
   draw(1 / 60)
 
   return {

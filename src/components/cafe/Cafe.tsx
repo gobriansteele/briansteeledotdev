@@ -203,31 +203,47 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
   }, [hint])
 
   // --- Looking and strolling about --------------------------------------------------
-  const drag = useRef<{ id: number, x: number, y: number } | null>(null)
+  const drag = useRef<{ id: number, x: number, y: number, moved: boolean } | null>(null)
+  const dragged = useRef(false)
   function hold(event: PointerEvent<HTMLDivElement>) {
-    if (phase !== 'in' || event.button || (event.target as Element).closest('a, button')) return
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
-    event.currentTarget.setPointerCapture(event.pointerId)
+    dragged.current = false
+    // Hotspots cover a lot of the view, so a drag may begin on one. Other controls keep theirs.
+    const control = (event.target as Element).closest('a, button')
+    if (phase !== 'in' || event.button || (control && !control.matches('[data-spot]'))) return
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
   }
   function move(event: PointerEvent<HTMLDivElement>) {
-    const walk = cafe.current?.walk, box = event.currentTarget.getBoundingClientRect()
+    const walk = cafe.current?.walk, stage = event.currentTarget, box = stage.getBoundingClientRect()
     if (!walk) return
     if (event.pointerType === 'mouse') walk.point((event.clientX - box.left) / box.width * 2 - 1, (event.clientY - box.top) / box.height * 2 - 1)
     const from = drag.current
     if (from?.id !== event.pointerId) return
     const dx = event.clientX - from.x, dy = event.clientY - from.y
+    if (!from.moved) {
+      if (Math.hypot(dx, dy) < 6) return
+      from.moved = dragged.current = true
+      stage.setPointerCapture(event.pointerId)
+      setHint(false)
+    }
     // A finger pulls you along; a mouse has a wheel for that.
     if (event.pointerType === 'mouse') walk.look(dx / box.width, dy / box.height)
     else {
       walk.look(dx / box.width * .7, 0)
       walk.stroll(dy / box.height * .9)
     }
-    drag.current = { id: from.id, x: event.clientX, y: event.clientY }
-    if (Math.abs(dx) + Math.abs(dy) > 3) setHint(false)
+    from.x = event.clientX
+    from.y = event.clientY
   }
   function drop() {
     drag.current = null
     cafe.current?.walk.release()
+  }
+  /** Letting go of a drag over a hotspot isn't a click on it. */
+  function sift(event: MouseEvent) {
+    if (!dragged.current) return
+    dragged.current = false
+    event.preventDefault()
+    event.stopPropagation()
   }
   function roll(event: WheelEvent) {
     if (phase !== 'in' || event.ctrlKey) return
@@ -244,7 +260,8 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
 
   return (
     <div className={styles.stage} data-phase={phase} data-at={standing} data-labels={labels} data-visiting={active !== null}
-      onPointerDown={hold} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onWheel={roll}>
+      onPointerDown={hold} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={sift}
+      onDragStart={event => event.preventDefault()} onWheel={roll}>
       <div className={styles.view} ref={holder} role="img"
         aria-label={`A corner coffee shop in Minneapolis, ${evening ? 'lamplit at evening' : 'full of daylight'}: brick walls, a bicycle on pegs, and a chrome Profitec espresso machine on the oak bar.`} />
       <Suspense fallback={null}><Beans coffee={coffee} pass={setBeans} /></Suspense>

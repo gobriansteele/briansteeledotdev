@@ -4,7 +4,7 @@ import {
 } from 'three'
 import type { Light } from './light'
 import type { Season } from './mood'
-import { shared, type Outside } from './outdoors'
+import { shared, sideTrees, type Outside } from './outdoors'
 
 function seeded(seed: number) {
   return () => {
@@ -64,7 +64,7 @@ export function createTrees(light: Light, outside: Outside, season: Season, dens
   const between = (a: number, b: number) => a + (b - a) * random()
   const plots: Plot[] = []
   // Beyond the window seat, where they'd shade the sun that comes in.
-  for (const [x, z, tall] of [[7.6, -1.2, 6.6], [8.8, -5.4, 7.4], [12.5, -9.6, 8.2], [13.4, -2.6, 8.8], [10.4, 3.4, 7.2], [16, -6.4, 9.4], [17, 1.5, 9]]) {
+  for (const [x, z, tall] of sideTrees) {
     plots.push({ at: new Vector3(x, -.5, z), tall })
   }
   // Down the bank, so their crowns sit just under the skyline.
@@ -149,7 +149,8 @@ export function createTrees(light: Light, outside: Outside, season: Season, dens
       }
       if (depth < 2) spray(here, heading, tall * (depth ? .15 : .125), heart, reach, tint)
     }
-    grow(at.clone(), new Vector3(between(-.08, .08), 1, between(-.08, .08)).normalize(), tall * .52, tall * .021, dense ? 4 : 3)
+    limb(at.clone().setY(at.y - .1), at.clone().setY(at.y + .42), tall * .036, tall * .021, dense ? 9 : 6, 0)
+    grow(at.clone().setY(at.y + .4), new Vector3(between(-.08, .08), 1, between(-.08, .08)).normalize(), tall * .52, tall * .021, dense ? 4 : 3)
   }
 
   const uniforms = { ...light, ...outside, uTwig: { value: sprig(season.bare) } } as unknown as Record<string, IUniform>

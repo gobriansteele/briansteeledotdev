@@ -50,6 +50,9 @@ const passWorld = /* glsl */`
   }
 `
 
+/** Street trees beyond the window seat, as [x, z, height]. */
+export const sideTrees = [[7.6, -1.2, 6.6], [8.8, -5.4, 7.4], [12.5, -9.6, 8.2], [13.4, -2.6, 8.8], [10.4, 3.4, 7.2], [16, -6.4, 9.4], [17, 1.5, 9]] as const
+
 export function createFar(name: string, light: Light, outside: Outside): Material {
   const bodies: Record<string, string> = {
     city: /* glsl */`
@@ -81,19 +84,52 @@ export function createFar(name: string, light: Light, outside: Outside): Materia
       gl_FragColor = vec4(haze(color, length(vWorld - cameraPosition), 1.), 1.);`,
     house: /* glsl */`
       vec3 wall = vTint.rgb * vTint.rgb;
-      vec3 color = wall * (uDaylight * .55 + vec3(1., .8, .55) * uSunShare * max(dot(n, uSunFrom), 0.) * 1.1);
-      color = mix(color, vec3(.84, .89, .98) * uDaylight * .8, smoothstep(.3, .6, n.y) * uFrost);
-      color += vec3(1., .6, .25) * uLit * .35 * step(.72, hash12(floor(vWorld.xy * 2.2))) * step(abs(n.y), .2);
+      vec3 light = uDaylight * (.42 + .25 * n.y) + vec3(1., .8, .55) * uSunShare * max(dot(n, uSunFrom), 0.) * 1.2;
+      vec3 color = wall * light;
+      if (vWorld.y > -1.) {
+        // Close enough across the road to have clapboard, trim and someone home.
+        float v = vWorld.y + .45, u = dot(vWorld.xz, normalize(vec2(n.z, -n.x) + 1e-5));
+        if (abs(n.y) < .2) {
+          color *= .90 + .14 * smoothstep(.0, .25, fract(v / .19));
+          vec2 cell = vec2(floor(u / 1.75), 0.), at = vec2(abs(fract(u / 1.75) - .5) * 1.75, abs(v - 1.62));
+          float trim = step(at.x, .52) * step(at.y, .80), pane = step(at.x, .42) * step(at.y, .70) * (1. - step(at.y, .025));
+          vec3 glass = mix(uZenith, uHorizon, .7) * .42 + vec3(1., .54, .20) * uLit * 1.15 * step(.35, hash12(cell + floor(vWorld.z * .2)));
+          color = mix(color, vec3(.86, .83, .76) * light, trim);
+          color = mix(color, glass, pane);
+          color *= mix(.72, 1., smoothstep(0., .4, v));
+        } else color *= .86 + .2 * step(.5, fract(vWorld.y / .16)) * hash12(floor(vWorld.zy * vec2(4., 6.)));
+      }
+      color = mix(color, vec3(.84, .89, .98) * (uDaylight * .8 + uSunShare * .2), smoothstep(.3, .6, n.y) * smoothstep(.25, .6, uFrost + (fbm(vWorld.zy * 1.6) - .5) * .8));
       gl_FragColor = vec4(haze(color, length(vWorld - cameraPosition), 1.), 1.);`,
     ground: /* glsl */`
-      vec3 color = mix(uFoliage, uFoliageLight, fbm(vWorld.xz * .12)) * uDaylight * .5;
-      color = mix(color, vec3(.80, .86, .95) * uDaylight * .75, uFrost * .9);
-      gl_FragColor = vec4(haze(color, length(vWorld - cameraPosition), 1.4), 1.);`,
+      float tufts = fbm(vWorld.xz * 3.1), patches = fbm(vWorld.xz * .45);
+      vec3 color = mix(uFoliage, uFoliageLight, clamp(patches * .9 + (tufts - .5) * .7, 0., 1.)) * .62;
+      float drifts = smoothstep(.62 - uFrost * .75, .95 - uFrost * .6, patches * .6 + tufts * .5);
+      color = mix(color, vec3(.80, .86, .95), drifts * step(.02, uFrost));
+      float shade = 1.;
+      if (vWorld.y > -1.) {
+        // The side street: verge, kerb, asphalt, kerb, front lawns.
+        float road = step(18.6, vWorld.x) * step(vWorld.x, 23.4), kerb = step(18.35, vWorld.x) * step(vWorld.x, 23.65) - road;
+        color = mix(color, mix(vec3(.13, .13, .14), vec3(.55, .58, .62), uSnow * .5) * (.8 + .4 * tufts), road);
+        color = mix(color, vec3(.52, .50, .47), kerb);
+        vec2 downsun = -normalize(uSunFrom.xz);
+        float crowns = .26 * uSunShare * smoothstep(.38, .58, fbm(vWorld.xz * 2.2));
+        for (int i = 0; i < 7; i++) {
+          vec2 from = vWorld.xz - trunks[i];
+          float along = dot(from, downsun), across = abs(dot(from, vec2(-downsun.y, downsun.x)));
+          shade *= 1. - .62 * exp(-dot(from, from) * 5.);
+          shade *= 1. - .45 * uSunShare * smoothstep(.17 + along * .02, .05, across) * step(0., along) * exp(-along * .10);
+          shade *= 1. - crowns * smoothstep(3.6, 1.2, length(from - downsun * 9.));
+        }
+      }
+      color *= uDaylight * .62 + vec3(1., .82, .58) * uSunShare * .55 + vec3(1., .6, .3) * uLit * .03;
+      gl_FragColor = vec4(haze(color * shade, length(vWorld - cameraPosition), 1.4), 1.);`,
   }
   return Object.assign(new ShaderMaterial({
     uniforms: { ...light, ...outside } as unknown as Record<string, IUniform>,
     vertexShader: passWorld,
     fragmentShader: `${shared} varying vec3 vWorld; varying vec3 vNormalW; varying vec2 vUv2; varying vec4 vTint;
+      ${name === 'ground' ? `const vec2 trunks[7] = vec2[7](${sideTrees.map(([x, z]) => `vec2(${x.toFixed(2)}, ${z.toFixed(2)})`).join(', ')});` : ''}
       void main() { vec3 n = normalize(vNormalW); ${bodies[name]} }`,
   }), { name })
 }

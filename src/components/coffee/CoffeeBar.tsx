@@ -282,7 +282,7 @@ export function CoffeeBar({ sections, suggestions, coffee }: CoffeeBarProps) {
           </button>
         )}
         <button className={styles.hints} type="button" onClick={toggleLabels}>
-          {labels === 'shown' ? <EyeOff size={17} /> : <Eye size={17} />}{labels === 'shown' ? 'Hide labels' : 'Show labels'}
+          {labels === 'shown' ? <EyeOff size={17} /> : <Eye size={17} />}<span>{labels === 'shown' ? 'Hide labels' : 'Show labels'}</span>
         </button>
       </footer>
 

@@ -15,7 +15,7 @@ const shots = {
     fov: [47, 50, 56, 52, 44, 34.5],
     places: {
       about: { at: v(-1.35, 1.52, -3.62), look: v(-3.8, 1.66, -3.9), fov: 50 },
-      experience: { at: v(-2.45, 1.72, -5.05), look: v(-2.73, 2.18, -7.5), fov: 46 },
+      experience: { at: v(-2.5, 2.14, -5.0), look: v(-2.73, 2.08, -7.5), fov: 51 },
       'recent-posts': { at: v(1.72, 1.52, -2.18), look: v(2.78, 1.12, -2.5), fov: 54 },
       contact: { at: v(-1.72, 1.36, -4.02), look: v(-3.02, .84, -4.28), fov: 46 },
     },
@@ -27,7 +27,7 @@ const shots = {
     fov: [52, 56, 62, 58, 54, 50],
     places: {
       about: { at: v(-1.0, 1.5, -3.75), look: v(-3.8, 1.35, -3.85), fov: 58 },
-      experience: { at: v(-2.6, 1.7, -4.4), look: v(-2.73, 1.75, -7.5), fov: 54 },
+      experience: { at: v(-2.68, 2.12, -4.05), look: v(-2.73, 1.86, -7.5), fov: 57 },
       'recent-posts': { at: v(1.55, 1.55, -2.3), look: v(2.8, .95, -2.5), fov: 60 },
       contact: { at: v(-1.8, 1.4, -4.05), look: v(-3.0, .62, -4.28), fov: 56 },
     },
