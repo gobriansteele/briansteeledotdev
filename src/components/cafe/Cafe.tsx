@@ -224,8 +224,8 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
     if (from.doing === 'nothing') {
       if (Math.hypot(dx, dy) < 6) return
       // A mouse has a wheel to walk with. A finger has to do both, so the way it sets
-      // off decides: sideways looks around, up and down walks. Sitting down, it's all looking.
-      from.doing = !mouse && !walk.place && Math.abs(dy) > Math.abs(dx) ? 'walking' : 'looking'
+      // off decides: sideways looks around, up and down walks.
+      from.doing = !mouse && Math.abs(dy) > Math.abs(dx) ? 'walking' : 'looking'
       dragged.current = true
       stage.setPointerCapture(event.pointerId)
       setHint(false)

@@ -45,8 +45,9 @@ shops behind the glass, the paint on the road and the traffic lights.
 - The morning sun reaches the café across the crossing. Keep the diner on the far corner
   under about 6.2 m, and what's behind it under 9 m. Any taller and the pavement outside
   the door is part live sun, part baked shade, and you can see the join.
-- The bar's view downtown looks past the end of the side street. Anything taller than
-  the railing between x = 3 and x = 15, beyond the river end, will stand in front of it.
+- The bar's view downtown looks over the end of the side street. Keep the river wall
+  under half a metre, and nothing as tall as a bench beyond y = 9, or it will stand in
+  the way.
 - The shops' names are painted in `prints.ts`, in the order `block.py` hangs them.
 - Street trees grow in the page, so their places are listed twice: `streetTrees` in
   `block.ts`, and `TREES` in `block.py` for the grates.

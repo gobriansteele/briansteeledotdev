@@ -3,9 +3,10 @@ import type { Light } from './light'
 import { shared, type Outside } from './outdoors'
 
 /** Where the street trees stand, as [x, z, height]. Their iron grates are in
- *  scripts/cafe/block.py, so keep the two in step. */
+ *  scripts/cafe/block.py, so keep the two in step. The second is short because its
+ *  crown would otherwise lean into the bar's view of downtown. */
 export const streetTrees = [
-  [6.2, 1.6, 6.4], [6.2, -7, 6.9], [16.35, -5.9, 6.6], [16.35, -12, 7.6], [-6, 14.2, 7.2], [-17.6, 14.2, 8], [-10.6, 3.75, 6.6], [22.8, 14.2, 6.2], [16.35, 20, 7.4],
+  [6.2, 1.6, 6.4], [6.2, -7, 5.5], [16.35, -5.9, 6.6], [16.35, -12, 7.6], [-6, 14.2, 7.2], [-17.6, 14.2, 8], [-10.6, 3.75, 6.6], [22.8, 14.2, 6.2], [16.35, 20, 7.4],
 ] as const
 
 /** A bicycle in side view, wheels on the ground: 1 where there's metal. */

@@ -1,8 +1,8 @@
 """The neighbourhood: a street out front, another down the side, and the shops over the road.
 
 The café stands on a corner. The front street runs along x; the side street runs
-from the crossing down to a railing over the river. The morning sun comes in low
-across the crossing, so nothing on the far corner may stand taller than about 6.7 m:
+from the crossing down to a low wall above the river. The morning sun comes in low
+across the crossing, so nothing on the far corner may stand taller than about 6.2 m:
 that gap is what lights the café and the pavement outside it.
 
 Big flat surfaces are baked into a lightmap of their own ('block'). Everything
@@ -404,19 +404,14 @@ def with_leaves(x, y, z, r):
     finish(bm, 'tub-green', 'spruce', '', normals=False, smooth=0)['evergreen'] = True
 
 
-def railing():
-    """The end of the road: a low wall, an iron rail and a long drop to the river."""
+def river_wall():
+    """The end of the road: a low stone wall and a long drop to the river. Any higher
+    and it would cut across downtown in the window behind the bar."""
     x0, x1, y = RIGHT + .26, SIDE[2] + .2, RIVER
-    box('parapet', (x0, y - .02, -1.2), (x1, y + .32, .42), 'kerbstone', 'block', bevel=.012, segments=1, weight=.6)
-    for h in (.62, 1.0):
-        pipe([(x0, y + .15, h), (x1, y + .15, h)], .022, '#20302a', 6)
-    n = 38
-    for i in range(n + 1):
-        x = x0 + (x1 - x0) * i / n
-        if i % 6 == 0:
-            trim((x - .045, y + .105, .42), (x + .045, y + .195, 1.08), '#20302a')
-        else:
-            pipe([(x, y + .15, .42), (x, y + .15, 1.0)], .009, '#20302a', 4)
+    box('parapet', (x0, y - .02, -1.2), (x1, y + .32, .40), 'kerbstone', 'block', bevel=.012, segments=1, weight=.6)
+    trim((x0, y - .07, .40), (x1, y + .37, .49), STONE)
+    for x in (x0 + .3, SIDE[0] - .3, SIDE[1] + .3, x1 - .3):
+        trim((x - .3, y - .06, -.1), (x + .3, y + .36, .42), STONE)
 
 
 # --- Parked cars -------------------------------------------------------------------------
@@ -596,7 +591,7 @@ def neighbourhood():
     start = len(PARTS)
     ground()
     terrace()
-    railing()
+    river_wall()
     beyond()
     for x, y in STREET_LAMPS:
         lamp_post(x, y)
@@ -610,8 +605,8 @@ def neighbourhood():
         rack(6.35, y, turn)
     bicycle((6.33, 3.47, WALK), 4, '#cf4a12', 3); bicycle((6.40, 4.22, WALK), 183, '#2f7f78', 3)
     hydrant(6.55, .1)
-    bench(5.3, 11.3, 0)
-    bin_(6.4, 8.3)
+    bench(5.5, 8.8, 0)
+    bin_(6.55, 9.7)
     postbox(16.0, -1.3, 90)
     # And over the road.
     for x, y in ((17.75, 1.7), (17.75, 6.75), (17.75, 12.2), (3.3, -15.8), (-.35, -15.8), (-5.2, -15.8), (-10.9, -15.8)):

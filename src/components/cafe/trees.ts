@@ -61,7 +61,10 @@ interface Plot { at: Vector3, tall: number, stout: number }
  *  `wear` strips them or dresses them again, because the weather can overrule the
  *  calendar: a late snow should never land on green leaves. */
 export function createTrees(light: Light, outside: Outside, dense: boolean) {
-  const random = seeded(424)
+  // The trees on the bank frame downtown just so. They keep a seed of their own, or
+  // anything planted on the street would grow them differently.
+  const street = seeded(424), bank = seeded(dense ? 174332191 : 3041429593)
+  let random = street
   const between = (a: number, b: number) => a + (b - a) * random()
   const plots: Plot[] = []
   // Along the kerbs, slim the way street trees are.
@@ -118,6 +121,7 @@ export function createTrees(light: Light, outside: Outside, dense: boolean) {
   for (const { at, tall, stout } of plots) {
     // Phones grow fewer twigs. The street's trees stand close, so they make it up in leaf.
     const near = stout < 1, count = dense || near ? 3 : 2, leaf = tall * (near && !dense ? 1.4 : 1)
+    random = near ? street : bank
     const heart = at.clone().add(new Vector3(0, tall * .64, 0)), reach = tall * .42, tint = random()
     const grow = (from: Vector3, way: Vector3, length: number, thick: number, depth: number) => {
       const steps = depth > 2 ? 3 : 2
