@@ -14,6 +14,9 @@ export interface Light {
   uRoomLow: IUniform<Vector3>
   uRoomHigh: IUniform<Vector3>
   uSnow: IUniform<number>
+  /** Frost on the panes, and trees with nothing on them. */
+  uIce: IUniform<number>
+  uBare: IUniform<number>
   uWet: IUniform<number>
   uEvening: IUniform<number>
 }
@@ -31,6 +34,8 @@ export function createLight(sun: Vector3): Light {
     uRoomLow: { value: new Vector3(-3.9, 0, -7.5) },
     uRoomHigh: { value: new Vector3(2.9, 3.4, 0) },
     uSnow: { value: 0 },
+    uIce: { value: 0 },
+    uBare: { value: 0 },
     uWet: { value: 0 },
     uEvening: { value: 0 },
   }

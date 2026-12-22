@@ -447,6 +447,22 @@
   animation: clouding 1.2s ease-out backwards;
 }
 
+/* The paintings are of summer. For the rest of the year, the trees behind the
+   glass are repainted (scripts/window-seasons.py) and laid over the same spot. */
+.season {
+  position: absolute;
+  inset: 3.19% 0 auto 85.29%;
+  height: 62.17%;
+  pointer-events: none;
+  background: var(--view, none) 0 0 / 100% 100% no-repeat;
+}
+:global(html[data-season=fall]) .season { --view: url('/window/fall.webp'); }
+:global(html[data-season=winter]) .season,
+:global(html:is([data-season=spring], [data-season=summer])) .season[data-late-snow=true] { --view: url('/window/winter.webp'); }
+:global(html[data-season=fall][data-evening=true]) .season { --view: url('/window/fall-evening.webp'); }
+:global(html[data-season=winter][data-evening=true]) .season,
+:global(html[data-evening=true]:is([data-season=spring], [data-season=summer])) .season[data-late-snow=true] { --view: url('/window/winter-evening.webp'); }
+
 .weather::before, .weather::after {
   content: '';
   position: absolute;
@@ -657,6 +673,13 @@
     height: 53.83%;
     mask-image: url('/window-glass-portrait.png');
   }
+  .season { inset: 5.98% 0 auto 96.17%; height: 53.83%; }
+  :global(html[data-season=fall]) .season { --view: url('/window/fall-portrait.webp'); }
+  :global(html[data-season=winter]) .season,
+  :global(html:is([data-season=spring], [data-season=summer])) .season[data-late-snow=true] { --view: url('/window/winter-portrait.webp'); }
+  :global(html[data-season=fall][data-evening=true]) .season { --view: url('/window/fall-portrait-evening.webp'); }
+  :global(html[data-season=winter][data-evening=true]) .season,
+  :global(html[data-evening=true]:is([data-season=spring], [data-season=summer])) .season[data-late-snow=true] { --view: url('/window/winter-portrait-evening.webp'); }
   .slip, .outside {
     inset: auto auto calc(max(2.7dvh, 12px) + 60px) 50%;
     translate: -50%;

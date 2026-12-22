@@ -182,7 +182,7 @@ const surfaces: Record<string, Surface> = {
   tire: { color: '#191817', rough: .85 }, tanwall: { color: '#bd8c56', rough: .85 },
   dough: { color: '#cf8b45', rough: .7 }, 'glaze-pink': { color: '#e8948d', rough: .2 }, 'glaze-coffee': { color: '#572c13', rough: .16 }, 'glaze-cream': { color: '#f5e4c4', rough: .2 },
   chalkboard: { print: 'board', rough: .92, shine: .25 },
-  clock: { print: 'clock', rough: .6, shine: .4 },
+  clock: { print: 'clock', rough: .6, shine: .4, detail: 'if (length(vMapUv - .5) > .497) discard;' },
   'print-painting': { print: 'painting', rough: .35 }, 'print-ride': { print: 'ride', rough: .35 },
   'print-poster': { print: 'poster', rough: .5 }, 'print-small': { print: 'bridge', rough: .5 },
   shopfront: { color: '#17473a', rough: .5, shine: .8 },
@@ -192,6 +192,11 @@ const surfaces: Record<string, Surface> = {
   'a-board': { print: 'aboard', rough: .9, shine: .25 },
   leaf: { color: '#5a8f22', rough: .38, detail: leaf, double: true, shine: .55 },
   'leaf-dark': { color: '#256025', rough: .30, detail: leaf, double: true, shine: .6 },
+  spruce: { color: '#4f8a60', rough: .75, double: true, shine: .3, detail: 'diffuseColor.rgb *= mix(vec3(.85, .95, .98), vec3(1.7, 1.6, 1.2), vTint.r) * vTint.g; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.5, 1.56, 1.66), uSnow * smoothstep(-.1, .6, vUp + (vnoise(vWorld.xz * 31.) - .5) * .9) * .85);' },
+  dogwood: { color: '#a32a1a', rough: .45 },
+  berry: { color: '#c61d12', rough: .16, coat: .5 },
+  pumpkin: { color: '#d8641a', rough: .42, shine: .7 }, 'pumpkin-stem': { color: '#7c6c3a', rough: .85 },
+  rug: { print: 'rug', rough: 1, detail: cloth, shine: .1 },
   petal: { color: '#f0a48e', rough: .7, double: true, shine: .2, detail: 'diffuseColor.rgb *= mix(vec3(1.), vec3(1.05, .72, .60), vTint.r);' },
   stem: { color: '#6f8c33', rough: .6 },
   chrome: { color: '#d6d3ce', rough: .045, metal: 1 },
@@ -217,7 +222,7 @@ export interface Kit {
   textures: Record<string, Texture>
   prints: Prints
   /** Leaf and flower colours for the time of year. */
-  season: { leaf: string, light: string, petal: string }
+  palette: { leaf: string, light: string, petal: string }
 }
 
 const dappledLights = ShaderChunk.lights_fragment_begin.replace(
@@ -234,7 +239,7 @@ function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas,
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, light, {
       uScale: { value: [scale.sky, scale.sun, scale.lamp] },
-      uLeafLight: { value: new Color(kit.season.light) },
+      uLeafLight: { value: new Color(kit.palette.light) },
       uVariegation: { value: material.name === 'leaf' ? 1 : .25 },
       ...(atlas && { bakeSky: { value: maps[atlas].sky }, bakeSun: { value: maps[atlas].sun }, bakeLamp: { value: maps[atlas].lamp } }),
     })
@@ -263,7 +268,7 @@ function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas,
         ${noise}
         varying vec3 vWorld; varying vec2 vDetailUv; varying float vUp;
         uniform vec3 uSkyIn, uSkyOut, uBounce, uLamp, uSunFrom, uProbe, uRoomLow, uRoomHigh, uLeafLight;
-        uniform float uTime, uDapple, uSnow, uWet, uEvening, uVariegation;
+        uniform float uTime, uDapple, uSnow, uWet, uEvening, uVariegation, uBare;
         uniform float uScale[3];
         ${atlas ? 'uniform sampler2D bakeSky, bakeSun, bakeLamp; varying vec2 vBakeUv;' : ''}
         ${baked ? 'varying vec4 vBakeSky; varying vec3 vBakeSun, vBakeLamp;' : ''}
@@ -285,6 +290,9 @@ function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas,
           vec2 breeze = vec2(sin(uTime * .37) * .05 + sin(uTime * .91) * .018, cos(uTime * .29) * .035);
           float boughs = fbm(p * 1.55 + breeze + 4.), leaves = fbm(p * 6.2 + breeze * 3.4);
           float open = smoothstep(.27, .50, boughs * .62 + leaves * .40);
+          // With the leaves gone, only the branches are left to cast anything.
+          float limbs = smoothstep(.0, .055, abs(fbm(p * .9 + breeze + 2.) - .46)) * smoothstep(.0, .05, abs(fbm(p * 2.3 + breeze * 2. + 9.) - .47));
+          open = mix(open, .30 + .70 * limbs, uBare);
           return mix(1., mix(.16, 1.12, open), uDapple);
         }
         ${tilt}`)
@@ -334,7 +342,7 @@ function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas,
 
 export function createMaterial(name: string, kit: Kit, { atlas, zone, baked, tint }: { atlas: Atlas, zone: Zone, baked: boolean, tint: boolean }): Material {
   // Lamplight colour, and how hard it burns by night and by day.
-  const glow: Record<string, [string, number, number]> = { bulb: ['#ffcf94', 9, 4.5], opal: ['#ffdcae', 2.4, 1.2], neon: ['#ff4a1e', 3.4, 1.5] }
+  const glow: Record<string, [string, number, number]> = { bulb: ['#ffcf94', 9, 4.5], opal: ['#ffdcae', 2.4, 1.2], neon: ['#ff4a1e', 3.4, 1.5], fairy: ['#ffb866', 8, 3] }
   if (glow[name]) {
     const lit = new MeshBasicMaterial({ color: new Color(glow[name][0]) })
     lit.name = name
@@ -364,8 +372,8 @@ export function createMaterial(name: string, kit: Kit, { atlas, zone, baked, tin
 
   const surface = { ...surfaces[name] }
   if (!surfaces[name]) throw new Error(`No surface called ${name}`)
-  if (name === 'leaf' && zone === 'street') surface.color = kit.season.leaf
-  if (name === 'petal') surface.color = kit.season.petal
+  if (name === 'leaf' && zone === 'street') surface.color = kit.palette.leaf
+  if (name === 'petal') surface.color = kit.palette.petal
   const map = surface.print ? kit.prints[surface.print] : surface.texture ? kit.textures[surface.texture] : null
   const normalMap = surface.texture && surface.bump ? kit.textures[`${surface.texture}-n`] : null
   const material = new (surface.coat ? MeshPhysicalMaterial : MeshStandardMaterial)({
@@ -375,20 +383,24 @@ export function createMaterial(name: string, kit: Kit, { atlas, zone, baked, tin
     ...(surface.coat && { clearcoat: surface.coat, clearcoatRoughness: .06 }),
   })
   material.name = name
-  brew(material, kit, { atlas, zone, surface, baked, tint, sway: tint && (name.startsWith('leaf') || name === 'petal') })
+  brew(material, kit, { atlas, zone, surface, baked, tint, sway: tint && (name.startsWith('leaf') || name === 'petal' || name === 'spruce') })
   return material
 }
 
 /** Clear glass: mostly its reflection, stronger at a glance than head-on. */
 function glaze(material: MeshPhysicalMaterial, { light }: Kit, zone: Zone, strength: number) {
-  material.customProgramCacheKey = () => `glaze-${zone}-${strength}`
+  const pane = material.name === 'window'
+  material.customProgramCacheKey = () => `glaze-${zone}-${strength}-${pane}`
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, light)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.)).xyz;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec2 vPane;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.)).xyz; vPane = uv;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; uniform vec3 uProbe, uRoomLow, uRoomHigh;')
+      .replace('#include <common>', `#include <common>
+${noise}
+${wetGlass}
+varying vec3 vWorld; varying vec2 vPane; uniform vec3 uProbe, uRoomLow, uRoomHigh, uSkyOut;`)
       .replace('#include <envmap_physical_pars_fragment>', /* glsl */`
         #ifdef USE_ENVMAP
         vec3 getIBLIrradiance(const in vec3 n) { return vec3(0.); }
@@ -406,9 +418,54 @@ function glaze(material: MeshPhysicalMaterial, { light }: Kit, zone: Zone, stren
         float shineThrough = pow(1. - facing, 4.) * .85 + .04;
         diffuseColor.a = ${material.transparent ? `clamp(diffuseColor.a + shineThrough * ${strength.toFixed(2)}, 0., 1.)` : '1.'};
         outgoingLight = min(${material.transparent ? 'mix(totalDiffuse, totalSpecular / max(shineThrough + .03, .05), .93)' : 'outgoingLight'}, vec3(24.));
+        ${pane ? /* glsl */`{
+          vec2 at = vec2(vWorld.x + vWorld.z, vWorld.y);
+          vec3 day = uSkyOut * mix(.55, .16, uEvening) + .02;
+          vec2 wet = uWet > .01 ? drops(at) : vec2(0.);
+          outgoingLight = mix(outgoingLight, day * wet.y, wet.x * uWet);
+          diffuseColor.a = mix(diffuseColor.a, .62, wet.x * uWet);
+          // How big a pane is here, from how fast its own coordinates go by.
+          vec2 lite = vec2(length(vec2(dFdx(at.x), dFdy(at.x))) / max(length(vec2(dFdx(vPane.x), dFdy(vPane.x))), 1e-6), length(vec2(dFdx(at.y), dFdy(at.y))) / max(length(vec2(dFdx(vPane.y), dFdy(vPane.y))), 1e-6));
+          float ice = uIce > .01 ? rime(fract(vec2(vPane.x, 1. - vPane.y)), min(lite, 2.5), at) * uIce : 0.;
+          outgoingLight = mix(outgoingLight, day * 1.35, ice);
+          diffuseColor.a = mix(diffuseColor.a, .82, ice);
+        }` : ''}
         #include <opaque_fragment>`)
   }
 }
+
+/** Weather on the glass itself. `at` and `size` are in metres, `p` runs 0 to 1 across a pane. */
+const wetGlass = /* glsl */`
+  uniform float uTime, uWet, uIce, uEvening;
+  // How much of a drop is here, and how brightly it's bending the sky.
+  vec2 drops(vec2 at) {
+    vec2 g = at * 46., c = floor(g), f = fract(g) - .5;
+    float h = hash12(c);
+    vec2 off = (vec2(hash12(c + 3.1), hash12(c + 7.7)) - .5) * .5;
+    float r = .10 + .26 * h * h;
+    vec2 q = (f - off) * vec2(1.1, .9);
+    float bead = smoothstep(r, r * .55, length(q)) * step(.48, h);
+    float glow = .35 + 1.5 * smoothstep(.1, -r, q.y);
+    // And the ones that got heavy enough to run.
+    float lane = floor(at.x * 15.), wander = (vnoise(vec2(lane * 7., at.y * 5.)) - .5) * .5;
+    float speed = .10 + .22 * hash12(vec2(lane, 4.));
+    float y = fract(at.y * .55 + uTime * speed + hash12(vec2(lane, 1.)) * 9.);
+    float x = fract(at.x * 15.) - .5 + wander;
+    float run = smoothstep(.10, .03, abs(x)) * smoothstep(.0, .012, y) * smoothstep(.42, .0, y) * step(.45, hash12(vec2(lane, 8.)));
+    float head = smoothstep(.17, .08, length(vec2(x, (y - .012) * 16.))) * step(.45, hash12(vec2(lane, 8.)));
+    float seen = 1. - smoothstep(.003, .011, fwidth(at.y));
+    return vec2(max(max(bead, run * .55), head) * mix(.10, 1., seen), mix(glow, 1.2, max(run, head)));
+  }
+  // Ferns of frost, thickest in the bottom corners of every pane.
+  float rime(vec2 p, vec2 size, vec2 at) {
+    float across = min(p.x, 1. - p.x) * size.x, low = p.y * size.y;
+    float reach = .13 + .07 * vnoise(at * 2.3);
+    float fern = fbm(at * 22.) * .5 + abs(fbm(at * 52.) - .5) * .8;
+    float corner = smoothstep(1.05, .1, (across * .8 + low) / reach + (fern - .35) * 1.3);
+    float hem = smoothstep(1., .0, low / .035 + (fern - .3) * 1.8);
+    return max(corner * (.55 + .45 * fern), hem * .7);
+  }
+`
 
 export function prepareTexture(texture: Texture, color: boolean, anisotropy: number) {
   texture.wrapS = texture.wrapT = RepeatWrapping

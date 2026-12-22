@@ -19,6 +19,7 @@ SURFACES = {
     'chalkboard': ('#262b28', .9, 0), 'clock': ('#f3e8d2', .6, 0), 'print-painting': ('#c78a4c', .6, 0), 'print-ride': ('#77756e', .6, 0), 'print-poster': ('#d9a56a', .6, 0), 'print-small': ('#c9c2b2', .6, 0),
     'shopfront': ('#1f4036', .35, 0), 'stone': ('#b9ad9a', .8, 0), 'pavement': ('#8d857a', .9, 0), 'planter': ('#5b4632', .7, 0), 'a-board': ('#262b28', .9, 0), 'door-oak': ('#a8713e', .45, 0),
     'leaf': ('#5f8a2c', .5, 0), 'leaf-dark': ('#2f5a28', .4, 0), 'petal': ('#e8b0a0', .6, 0), 'stem': ('#6d8a3a', .6, 0),
+    'spruce': ('#2c4a34', .7, 0), 'dogwood': ('#9c2f22', .5, 0), 'berry': ('#b8201a', .3, 0), 'pumpkin': ('#d2661a', .5, 0), 'pumpkin-stem': ('#7a6a3c', .8, 0), 'rug': ('#e6dcc8', 1, 0),
     'chrome': ('#c8c8c8', .12, 1), 'steel': ('#b8b8b8', .3, 1), 'brass': ('#c99a4a', .25, 1), 'mirror': ('#c8c8c8', .05, 1),
     'nameplate': ('#ccc6ba', .4, 0), 'dial-steam': ('#f6ead0', .6, 0), 'dial-pump': ('#f6ead0', .6, 0), 'needle': ('#15110e', .5, 0), 'crema': ('#8a4a1c', .4, 0),
     'lamp-power': ('#ff3a1c', .3, 0), 'lamp-heat': ('#ffa52a', .3, 0), 'sign': ('#d9ad58', .5, 0),
@@ -26,7 +27,9 @@ SURFACES = {
     'upper-pane': ('#5a6b78', .1, 0),
 }
 CLEAR = {'glass', 'window', 'gauge-glass', 'door-letters', 'window-letters'}
-GLOW = {'neon': (.42, .12, .045), 'bulb': (1, .72, .42), 'opal': (1, .80, .56)}
+# Only out for part of the year, so they mustn't leave a shadow on the rest of it.
+SEASONAL = {'spruce', 'dogwood', 'berry', 'pumpkin', 'pumpkin-stem', 'fairy'}
+GLOW = {'neon': (.42, .12, .045), 'bulb': (1, .72, .42), 'opal': (1, .80, .56), 'fairy': (1, .70, .38)}
 
 
 def rgb(hexed):

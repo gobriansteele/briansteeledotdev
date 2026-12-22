@@ -205,8 +205,9 @@ def prism(name, outline, depth, mat, atlas='', bevel=.002, segments=2, grain='x'
     return finish(bm, name, mat, atlas, at=at, smooth=smooth, **kw)
 
 
-def card(name, corners, mat, atlas='', at=None, cuts=0, **kw):
-    """A quad with 0..1 UVs, for anything printed, painted or written on.
+def card(name, corners, mat, atlas='', at=None, cuts=0, lites=(1, 1), **kw):
+    """A quad with 0..1 UVs, for anything printed, painted or written on. Glass counts
+    its panes instead, `lites` across and up, so frost knows where the corners are.
     Corners run bottom-left, bottom-right, top-right, top-left as you read it."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
@@ -217,7 +218,7 @@ def card(name, corners, mat, atlas='', at=None, cuts=0, **kw):
         for i in range(n):
             face = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
             for loop, (u, v) in zip(face.loops, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))):
-                loop[uv].uv = (u / n, v / n)
+                loop[uv].uv = (u / n * lites[0], v / n * lites[1])
     return finish(bm, name, mat, atlas, at=at, normals=False, smooth=0, **kw)
 
 

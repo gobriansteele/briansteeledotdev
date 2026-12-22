@@ -2,7 +2,8 @@
 
     python scripts/cafe/bake.py cafe.blend out/ <target> <layer> [size] [samples]
 
-Targets: room, props, street (lightmaps) or vertex (per-vertex light).
+Targets: room, props, street (lightmaps), vertex (per-vertex light) or season
+         (the same, for things that are only out for part of the year).
 Layers:  sky   daylight falling in from every window
          sun   what the sunbeams bounce around the room (the beams are live)
          lamp  pendants, neon and lanterns
@@ -24,18 +25,19 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import looks
-from room import BACK_WINDOW, BAR_LAMPS, DOOR, RIGHT_WINDOWS, SHOP_WINDOWS, TABLE_LAMPS, TRANSOM, WALL_LAMPS
+from room import BACK_WINDOW, BAR_LAMPS, BOARD_LAMP, DOOR, RIGHT_WINDOWS, SHOP_WINDOWS, TABLE_LAMPS, TRANSOM, WALL_LAMPS
 
 SUN = Vector((-.72, .60, -.30)).normalized()
 OUTDOORS = {'city', 'city-halo', 'city-dark', 'canopy', 'house', 'ground'}
-UNLIT = OUTDOORS | looks.CLEAR | {'bulb', 'opal', 'neon', 'upper-pane', 'sign'}
+UNLIT = OUTDOORS | looks.CLEAR | {'bulb', 'opal', 'neon', 'fairy', 'upper-pane', 'sign'}
 
 
 def belongs(obj, target):
     if obj.type != 'MESH':
         return False
-    if target == 'vertex':
-        return not obj['atlas'] and obj.data.materials[0].name not in UNLIT
+    if target in ('vertex', 'season'):
+        name = obj.data.materials[0].name
+        return not obj['atlas'] and name not in UNLIT and (name in looks.SEASONAL) == (target == 'season')
     return obj['atlas'] == target
 
 
@@ -161,6 +163,9 @@ def light(layer):
         # A strip tucked under the lower shelf and the counter's nosing.
         shelf = lamp('AREA', 'shelf-strip', (-2.73, 7.36, 1.412), 7, warm, shape='RECTANGLE', size=1.7, size_y=.02)
         shelf.rotation_euler = (0, 0, 0)
+        x, y, z = BOARD_LAMP
+        board = lamp('AREA', 'board-lamp', (x, y, z - .03), 11, warm, shape='RECTANGLE', size=.66, size_y=.03)
+        board.rotation_euler = (math.radians(26), 0, 0)
 
 
 def hide(layer, target):
@@ -168,8 +173,11 @@ def hide(layer, target):
         if obj.type != 'MESH':
             continue
         name = obj.data.materials[0].name if obj.data.materials else ''
-        away = name in looks.CLEAR or name in {'bulb', 'opal'} or obj.name.split('.')[0] in {'door', 'bell'} and target != 'vertex'
-        if name in OUTDOORS:
+        away = name in looks.CLEAR or name in {'bulb', 'opal', 'fairy'} or obj.name.split('.')[0] in {'door', 'bell'} and target != 'vertex'
+        if name in OUTDOORS or name in looks.SEASONAL:
+            away = True
+        # Winter's boughs stand where summer's flowers were.
+        if target == 'season' and obj.name.split('.')[0] in {'planter-green', 'planter-bloom'}:
             away = True
         obj.hide_render = away
 
@@ -203,7 +211,7 @@ def bake(target, layer, out, size, samples):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     start = time.time()
-    if target == 'vertex':
+    if target in ('vertex', 'season'):
         attr = obj.data.color_attributes.new('bake', 'FLOAT_COLOR', 'POINT')
         obj.data.color_attributes.active_color = attr
         bake_.target = 'VERTEX_COLORS'

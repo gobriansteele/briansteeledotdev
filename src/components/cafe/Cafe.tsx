@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react'
 import { Suspense, use, useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type MouseEvent, type PointerEvent, type Ref, type SyntheticEvent, type WheelEvent } from 'react'
 import { preload } from 'react-dom'
 import { chooseView, closeCafe, read, rememberArrival, type Entrance } from '@/lib/bar'
+import { seasonNow } from '@/lib/season'
 import type { Coffee } from '@/lib/queries/coffee'
 import type { Weather } from '@/lib/weather'
 import { controls, type Section } from '../coffee/controls'
@@ -63,7 +64,7 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
   const [hint, setHint] = useState(false)
   const { shot, number, seconds, pulled, pour, reset } = useShot(play, 'pour', SHOT_MS)
 
-  preload('/cafe/cafe.glb', { as: 'fetch', crossOrigin: 'anonymous' })
+  preload('/cafe/cafe.glb.gz', { as: 'fetch', crossOrigin: 'anonymous' })
 
   const place = useEffectEvent((spots: Record<Spot, Placed>, walk: { along: number, arrived: boolean, atBar: boolean, walking: boolean }) => {
     for (const [spot, mark] of marks.current) {
@@ -99,7 +100,7 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
   })
 
   const begin = useEffectEvent(() => ({
-    evening, weather, start: start === 'bar' ? 1 as const : 0 as const,
+    evening, weather, season: seasonNow(), start: start === 'bar' ? 1 as const : 0 as const,
     calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     // A machine drawing 3D in software would crawl. Only insist if asked to.
     insist: read('view') === 'cafe',
@@ -263,7 +264,7 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
       onPointerDown={hold} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClickCapture={sift}
       onDragStart={event => event.preventDefault()} onWheel={roll}>
       <div className={styles.view} ref={holder} role="img"
-        aria-label={`A corner coffee shop in Minneapolis, ${evening ? 'lamplit at evening' : 'full of daylight'}: brick walls, a bicycle on pegs, and a chrome Profitec espresso machine on the oak bar.`} />
+        aria-label={`A corner coffee shop in Minneapolis, ${evening ? 'lamplit at evening' : 'full of daylight'}: leather booths along a brick wall, a bicycle on pegs, and a chrome Profitec espresso machine on the oak bar.`} />
       <Suspense fallback={null}><Beans coffee={coffee} pass={setBeans} /></Suspense>
 
       <div className={styles.marks} inert={phase !== 'in'}

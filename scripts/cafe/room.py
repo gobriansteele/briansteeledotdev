@@ -47,7 +47,7 @@ def window(name, axis, wall_plane, hole, depth, cols, rows, mat='oak', atlas='ro
     if glass:
         p = wall_plane + depth
         corners = [(u0 + frame, z0 + frame), (u1 - frame, z0 + frame), (u1 - frame, z1 - frame), (u0 + frame, z1 - frame)]
-        card(f'{name}-glass', [(a, p, b) if axis == 'y' else (p, a, b) for a, b in corners], 'window', '')
+        card(f'{name}-glass', [(a, p, b) if axis == 'y' else (p, a, b) for a, b in corners], 'window', '', lites=(cols, rows))
 
 
 def casing(name, axis, plane_, hole, side, mat='oak', width=.085, sill=.0, atlas='room'):
@@ -229,8 +229,10 @@ def pendant_globe(at, drop):
     g.place(at)
 
 
-BAR_LAMPS = [(-2.75, 6.42, 2.02), (-1.38, 6.42, 2.02), (0, 6.42, 2.02), (1.38, 6.42, 2.02)]
-TABLE_LAMPS = [(-2.72, 2.25, 1.95), (-2.72, 4.25, 1.95), (1.42, 3.75, 1.95)]
+BAR_LAMPS = [(-1.38, 6.42, 2.02), (0, 6.42, 2.02), (1.38, 6.42, 2.02)]
+# Over the chalkboard: nothing should hang in front of what it says.
+BOARD_LAMP = (-2.73, 7.22, 3.17)
+TABLE_LAMPS = [(-3.05, 1.83, 1.9), (-3.05, 3.79, 1.9), (.87, 2.16, 1.95), (.87, 3.32, 1.95)]
 WALL_LAMPS = [(-1.42, -.36, 2.25), (-.08, -.36, 2.25)]
 
 
@@ -239,6 +241,12 @@ def lighting():
         pendant_dome((x, y, z), CEILING - .2 - z)
     for x, y, z in TABLE_LAMPS:
         pendant_globe((x, y, z), CEILING - z)
+    x, y, z = BOARD_LAMP
+    tube('board-lamp', [(x - .36, y, z), (x + .36, y, z)], .021, 'brass', steps=1, segments=20)
+    tube('board-lamp-bulb', [(x - .31, y + .006, z - .0145), (x + .31, y + .006, z - .0145)], .011, 'bulb', steps=1, segments=10)
+    for side in (-.2, .2):
+        tube('board-lamp-arm', [(x + side, y, z + .018), (x + side, y + .10, z + .075), (x + side, BACK - .01, z + .02)], .0055, 'brass', steps=5, segments=8)
+        lathe('board-lamp-rose', [(0, .012), (.018, .010), (.024, 0), (0, 0)], 'brass', at=(x + side, BACK, z + .02), axis='y', segments=20)
 
 
 def chair(at, turn):
@@ -281,33 +289,10 @@ def stool(at):
 
 
 def seating():
-    x = LEFT
-    box('bench-base', (x + .02, 1.15, 0), (x + .47, 5.35, .40), 'enamel-green', 'props', bevel=.006, weight=.5)
-    count = 6
-    for i in range(count):
-        y0, y1 = 1.15 + 4.2 * i / count, 1.15 + 4.2 * (i + 1) / count
-        box('bench-seat', (x + .02, y0 + .003, .40), (x + .52, y1 - .003, .50), 'leather', 'props', bevel=.028, segments=4, weight=.8)
-        box('bench-back', (x + .02, y0 + .003, .52), (x + .13, y1 - .003, .93), 'leather', 'props', bevel=.03, segments=4, weight=.8)
-    box('bench-cap', (x + .005, 1.13, .93), (x + .15, 5.37, .96), 'oak', 'props', weight=.8)
-    table((-2.98, 2.25, 0))
-    z = table((-2.98, 4.25, 0))
-    chair((-2.30, 2.12, 0), -84)
-    chair((-2.32, 4.33, 0), -100)
-    # Table for two: contact. One coffee's yours.
-    saucer((-3.12, 4.20, z), 'cream'); cup('talk-a', 'green', (-3.12, 4.20, z + .006), turn=60, weight=1.6)
-    saucer((-2.84, 4.33, z), 'cream'); cup('talk-b', 'red', (-2.84, 4.33, z + .006), turn=-140, weight=1.6)
-    lathe('bud-vase', [(0, 0), (.026, 0), (.034, .02), (.03, .055), (.012, .085), (.011, .11), (.015, .118)], 'ceramic-cream', 'props', at=(-3.0, 4.42, z), segments=24)
     # A runner from the door, so your feet know where they're going.
     card('runner', [(-1.17, .55, .006), (-.33, .55, .006), (-.33, 6.15, .006), (-1.17, 6.15, .006)], 'runner', 'room', weight=1)
-    table((1.42, 3.75, 0), .36)
-    chair((1.42, 3.05, 0), 176)
-    chair((2.08, 3.92, 0), -78)
-    saucer((1.33, 3.66, z), 'green'); cup('mid', 'green', (1.33, 3.66, z + .006), turn=150, weight=1.4)
-    for sx, sy in ((-2.35, 6.32), (-1.72, 6.36), (1.42, 6.36), (2.05, 6.32)):
+    for sx, sy in ((-2.35, 6.32), (-1.72, 6.36), (1.42, 6.36)):
         stool((sx, sy, 0))
-    saucer((-3.05, 2.30, z), 'cream'); cup('solo', 'cream', (-3.05, 2.30, z + .006), turn=20, weight=1.4)
-    box('paperback', (-2.93, 2.02, z), (-2.80, 2.21, z + .018), 'book-rust', 'props', bevel=.002)
-    anchor('a_contact', (-2.98, 4.26, z + .05))
 
     # The window seat: writing.
     top = 1.0

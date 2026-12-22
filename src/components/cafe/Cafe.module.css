@@ -7,11 +7,27 @@
 :global(html[data-cafe=bar]) .still { background-image: url('/cafe/bar.webp'); }
 :global(html[data-cafe=street][data-evening=true]) .still { background-image: url('/cafe/street-evening.webp'); }
 :global(html[data-cafe=bar][data-evening=true]) .still { background-image: url('/cafe/bar-evening.webp'); }
+:global(html[data-cafe=street][data-season=fall]) .still { background-image: url('/cafe/street-fall.webp'); }
+:global(html[data-cafe=bar][data-season=fall]) .still { background-image: url('/cafe/bar-fall.webp'); }
+:global(html[data-cafe=street][data-season=fall][data-evening=true]) .still { background-image: url('/cafe/street-fall-evening.webp'); }
+:global(html[data-cafe=bar][data-season=fall][data-evening=true]) .still { background-image: url('/cafe/bar-fall-evening.webp'); }
+:global(html[data-cafe=street][data-season=winter]) .still { background-image: url('/cafe/street-winter.webp'); }
+:global(html[data-cafe=bar][data-season=winter]) .still { background-image: url('/cafe/bar-winter.webp'); }
+:global(html[data-cafe=street][data-season=winter][data-evening=true]) .still { background-image: url('/cafe/street-winter-evening.webp'); }
+:global(html[data-cafe=bar][data-season=winter][data-evening=true]) .still { background-image: url('/cafe/bar-winter-evening.webp'); }
 @media (max-aspect-ratio: 11/10) {
   :global(html[data-cafe=street]) .still { background-image: url('/cafe/street-portrait.webp'); }
   :global(html[data-cafe=bar]) .still { background-image: url('/cafe/bar-portrait.webp'); }
   :global(html[data-cafe=street][data-evening=true]) .still { background-image: url('/cafe/street-portrait-evening.webp'); }
   :global(html[data-cafe=bar][data-evening=true]) .still { background-image: url('/cafe/bar-portrait-evening.webp'); }
+  :global(html[data-cafe=street][data-season=fall]) .still { background-image: url('/cafe/street-portrait-fall.webp'); }
+  :global(html[data-cafe=bar][data-season=fall]) .still { background-image: url('/cafe/bar-portrait-fall.webp'); }
+  :global(html[data-cafe=street][data-season=fall][data-evening=true]) .still { background-image: url('/cafe/street-portrait-fall-evening.webp'); }
+  :global(html[data-cafe=bar][data-season=fall][data-evening=true]) .still { background-image: url('/cafe/bar-portrait-fall-evening.webp'); }
+  :global(html[data-cafe=street][data-season=winter]) .still { background-image: url('/cafe/street-portrait-winter.webp'); }
+  :global(html[data-cafe=bar][data-season=winter]) .still { background-image: url('/cafe/bar-portrait-winter.webp'); }
+  :global(html[data-cafe=street][data-season=winter][data-evening=true]) .still { background-image: url('/cafe/street-portrait-winter-evening.webp'); }
+  :global(html[data-cafe=bar][data-season=winter][data-evening=true]) .still { background-image: url('/cafe/bar-portrait-winter-evening.webp'); }
 }
 
 .stage {

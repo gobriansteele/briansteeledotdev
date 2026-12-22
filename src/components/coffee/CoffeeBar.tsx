@@ -14,7 +14,7 @@ import { Machine, type Suggestions } from './Machine'
 import { useMachineSound, type MachineSound } from './useMachineSound'
 import { chooseView, useEntrance, useEvening, useLabelsHidden } from '@/lib/bar'
 import type { Coffee } from '@/lib/queries/coffee'
-import { outlook, type Weather } from '@/lib/weather'
+import { leafless, outlook, pretendWeather, type Weather } from '@/lib/weather'
 import styles from './CoffeeBar.module.css'
 import paper from './Notebook.module.css'
 
@@ -24,15 +24,31 @@ const minneapolis = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit',
 })
 
+const LOOK_EVERY = 15 * 60_000
+
 function useWeather() {
   const [weather, setWeather] = useState<Weather>(null)
   useEffect(() => {
-    let current = true
-    fetch('/api/weather')
-      .then(response => (response.ok ? response.json() : null))
-      .then((latest: Weather) => { if (current) setWeather(latest) })
-      .catch(() => {})
-    return () => { current = false }
+    let current = true, asked = 0
+    async function look() {
+      if (document.hidden || Date.now() - asked < LOOK_EVERY) return
+      asked = Date.now()
+      const latest = pretendWeather(window.location.search)
+        ?? await fetch('/api/weather').then(response => (response.ok ? response.json() as Promise<Weather> : null)).catch(() => null)
+      // If nobody answers, the last thing we saw out there is the best guess,
+      // and it's worth asking again in a minute.
+      if (!latest) asked = 0
+      else if (current) setWeather(latest)
+    }
+    void look()
+    // Left open all afternoon, the window keeps up. So does a tab you come back to.
+    const timer = window.setInterval(look, 60_000)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      current = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', look)
+    }
   }, [])
   return weather
 }
@@ -229,6 +245,7 @@ export function CoffeeBar({ sections, suggestions, coffee }: CoffeeBarProps) {
               data-seen={eveningSeen} />
           </picture>
 
+          <div className={styles.season} data-late-snow={weather !== null && leafless('summer', weather)} aria-hidden="true" />
           {weather && (
             <div className={styles.weather} data-sky={weather.sky} aria-hidden="true" />
           )}

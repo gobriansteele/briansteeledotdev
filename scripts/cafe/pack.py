@@ -45,7 +45,7 @@ def denoiser():
     return run
 
 
-vertex = {layer: np.load(f'{baked}/vertex-{layer}.npy') for layer in (*LAYERS, 'ao')}
+vertex = {layer: np.concatenate([np.load(f'{baked}/{t}-{layer}.npy') for t in ('vertex', 'season')]) for layer in (*LAYERS, 'ao')}
 maps = {(t, layer): np.load(f'{baked}/{t}-{layer}.npy') for t in ('room', 'props', 'street') for layer in LAYERS}
 scale = {}
 for layer in LAYERS:
@@ -88,10 +88,11 @@ for (target, layer), data in maps.items():
 # --- Geometry -----------------------------------------------------------------------
 parts = [o for o in bpy.data.objects if o.type == 'MESH']
 per_vertex, start = {}, 0
-for part in sorted((o for o in parts if belongs(o, 'vertex')), key=lambda o: o.name):
-    count = len(part.data.vertices)
-    per_vertex[part.name] = slice(start, start + count)
-    start += count
+for target in ('vertex', 'season'):
+    for part in sorted((o for o in parts if belongs(o, target)), key=lambda o: o.name):
+        count = len(part.data.vertices)
+        per_vertex[part.name] = slice(start, start + count)
+        start += count
 assert start == len(vertex['sky']), 'bake is out of date: rebuild it from this .blend'
 
 

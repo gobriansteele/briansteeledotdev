@@ -16,6 +16,10 @@ export interface Outside {
   uFlash: IUniform<number>
   uFoliage: IUniform<Color>
   uFoliageLight: IUniform<Color>
+  uGrass: IUniform<Color>
+  uGrassLight: IUniform<Color>
+  /** 1 while the leaves are turning. */
+  uAutumn: IUniform<number>
   uFrost: IUniform<number>
 }
 
@@ -24,15 +28,22 @@ export function createOutside(): Outside {
     uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uCloud: { value: new Color() }, uCover: { value: .4 },
     uDaylight: { value: new Color() }, uSunShare: { value: 1 }, uLit: { value: 0 }, uHaze: { value: 0 }, uFlash: { value: 0 },
     uFoliage: { value: new Color() }, uFoliageLight: { value: new Color() }, uFrost: { value: 0 },
+    uGrass: { value: new Color() }, uGrassLight: { value: new Color() }, uAutumn: { value: 0 },
   }
 }
 
 export const shared = /* glsl */`
   ${noise}
-  uniform vec3 uZenith, uHorizon, uCloud, uDaylight, uSunFrom, uFoliage, uFoliageLight;
-  uniform float uCover, uSunShare, uLit, uHaze, uFlash, uTime, uSnow, uFrost;
+  uniform vec3 uZenith, uHorizon, uCloud, uDaylight, uSunFrom, uFoliage, uFoliageLight, uGrass, uGrassLight;
+  uniform float uCover, uSunShare, uLit, uHaze, uFlash, uTime, uSnow, uFrost, uAutumn, uBare;
+  // Maples first, then the oaks and elms, and always one holding out.
+  vec3 turning(float t) {
+    vec3 c = mix(vec3(.40, .040, .014), vec3(.70, .150, .018), smoothstep(0., .26, t));
+    c = mix(c, vec3(.88, .43, .035), smoothstep(.26, .58, t));
+    return mix(c, vec3(.36, .34, .05), smoothstep(.74, .95, t));
+  }
   vec3 haze(vec3 color, float distance_, float amount) {
-    float thick = 1. - exp(-distance_ * mix(.0011, .022, uHaze) * amount);
+    float thick = 1. - exp(-distance_ * mix(.0006, .022, uHaze) * amount);
     return mix(color, uHorizon + uFlash * .5, clamp(thick, 0., .97));
   }
 `
@@ -58,7 +69,7 @@ export function createFar(name: string, light: Light, outside: Outside): Materia
     city: /* glsl */`
       float side = dot(n, uSunFrom);
       vec3 wall = vTint.rgb * vTint.rgb;
-      vec3 color = wall * (uDaylight * (.46 + .22 * n.y) + vec3(1., .82, .6) * uSunShare * max(side, 0.) * 1.5);
+      vec3 color = wall * (uDaylight * (.36 + .20 * n.y) + vec3(1., .82, .6) * uSunShare * max(side, 0.) * 1.5);
       if (vUv2.x > -5. && abs(n.y) < .5) {
         vec2 pitch = vec2(.72, 1.28), cell = floor(vUv2 / pitch), f = fract(vUv2 / pitch);
         float sharp = 1. - smoothstep(.25, 1.1, fwidth(vUv2.y / pitch.y));
@@ -70,14 +81,18 @@ export function createFar(name: string, light: Light, outside: Outside): Materia
         vec3 bulb = mix(vec3(1., .62, .26), vec3(1., .86, .62), hash12(cell + 5.1)) * (.45 + 1.1 * hash12(cell + 2.2));
         color += bulb * pane * mix(vTint.a * .28, home, sharp) * uLit * 1.15;
       }
-      color = mix(color, vec3(.8, .85, .92) * (uDaylight * .7), step(.5, n.y) * uSnow);
+      color = mix(color, vec3(.8, .85, .92) * (uDaylight * .7), step(.5, n.y) * uFrost);
       gl_FragColor = vec4(haze(color, length(vWorld - cameraPosition), 1.), 1.);`,
     'city-halo': 'gl_FragColor = vec4(haze(mix(vec3(.72,.76,.8) * uDaylight, vec3(1.8, 1.7, 1.5), uLit), length(vWorld - cameraPosition), .7), 1.);',
     'city-dark': 'gl_FragColor = vec4(haze(vec3(.10) * uDaylight, length(vWorld - cameraPosition), 1.), 1.);',
     canopy: /* glsl */`
+      // Bare woods from a long way off: a haze of twigs you can nearly see through.
+      float edge = abs(dot(n, normalize(cameraPosition - vWorld)));
+      if (uBare > .5 && vnoise(vWorld.xy * vec2(7., 3.2) + vWorld.z * 5.) > .30 + edge * .75) discard;
       float clumps = fbm(vWorld.xz * 1.35 + vWorld.y * 1.1), leaves = fbm(vWorld.xy * 5.3 + vWorld.z * 4.1);
       float lit = clamp(.25 + .75 * vTint.g + (clumps - .45) * 1.1 + (leaves - .45) * .95, 0., 1.35);
       vec3 base = mix(uFoliage, uFoliageLight, smoothstep(.45, 1.15, lit + (vTint.r - .5) * .5));
+      base = mix(base, turning(fract(vTint.r * 3.7 + .1 * leaves)) * (.55 + .6 * lit), uAutumn);
       vec3 color = base * (uDaylight * (.20 + .62 * lit) + vec3(1., .80, .5) * uSunShare * max(dot(n, uSunFrom), 0.) * lit * 1.1);
       float cap = smoothstep(.25, .75, n.y + (leaves - .5) * .9) * uFrost;
       color = mix(color, vec3(.84, .89, .98) * (uDaylight * .85 + uSunShare * .25), cap);
@@ -103,7 +118,21 @@ export function createFar(name: string, light: Light, outside: Outside): Materia
       gl_FragColor = vec4(haze(color, length(vWorld - cameraPosition), 1.), 1.);`,
     ground: /* glsl */`
       float tufts = fbm(vWorld.xz * 3.1), patches = fbm(vWorld.xz * .45);
-      vec3 color = mix(uFoliage, uFoliageLight, clamp(patches * .9 + (tufts - .5) * .7, 0., 1.)) * .62;
+      vec3 color = mix(uGrass, uGrassLight, clamp(patches * .9 + (tufts - .5) * .7, 0., 1.)) * .62;
+      // Nobody has raked yet.
+      if (uAutumn > .5) {
+        float blur = fwidth(vWorld.x) + fwidth(vWorld.z), crowd = smoothstep(.30, .62, patches);
+        for (int i = 0; i < 4; i++) {
+          float k = float(i), many = 6.5 + k * 1.3;
+          vec2 q = mat2(cos(k), sin(k), -sin(k), cos(k)) * vWorld.xz * many + k * 7.3, cell = floor(q);
+          float die = hash12(cell + k * 31.);
+          vec2 at = fract(q) - .5 - (vec2(hash12(cell + 4.7), hash12(cell + 8.1)) - .5) * .35;
+          float turn = atan(at.x, at.y) + die * 40.;
+          float edge = .19 + .13 * pow(abs(cos(turn * 2.5)), 1.5);
+          float leaf = smoothstep(edge + .02 + blur * many * .5, edge - .02 - blur * many * .5, length(at)) * step(die, .30 + .62 * crowd);
+          color = mix(color, turning(hash12(cell + 9.3 + k)) * (.62 + .30 * hash12(cell + 2.2)), leaf * mix(1., .55, smoothstep(.2, 1.5, blur * many)));
+        }
+      }
       float drifts = smoothstep(.62 - uFrost * .75, .95 - uFrost * .6, patches * .6 + tufts * .5);
       color = mix(color, vec3(.80, .86, .95), drifts * step(.02, uFrost));
       float shade = 1.;
@@ -163,6 +192,12 @@ export function createSky(light: Light, outside: Outside) {
   return sky
 }
 
+/** 0 inside the café's walls, 1 outside. The wind can carry anything; it can't carry it in here. */
+export const outOfDoors = /* glsl */`
+  float outOfDoors(vec3 at) {
+    return all(greaterThan(at.xz, vec2(-4.2, -7.77))) && all(lessThan(at.xz, vec2(3.18, .22))) ? 0. : 1.;
+  }`
+
 /** Rain and snow, kept strictly out of doors. One instanced quad per flake. */
 export function createWeather(light: Light, outside: Outside, dense: boolean) {
   const share = dense ? 1 : .5
@@ -170,6 +205,9 @@ export function createWeather(light: Light, outside: Outside, dense: boolean) {
     [Math.round(1900 * share), new Vector3(-8, -.1, .35), new Vector3(15, 7, 5.2)],
     [Math.round(2400 * share), new Vector3(-5, -4, -21), new Vector3(20, 14, 13)],
     [Math.round(1300 * share), new Vector3(3.3, -2, -9), new Vector3(9, 9, 15)],
+    // Just the other side of the glass, where you'd notice.
+    [Math.round(460 * share), new Vector3(-.9, .2, -10.4), new Vector3(4.6, 3.4, 2.5)],
+    [Math.round(620 * share), new Vector3(3.2, .2, -7.4), new Vector3(2.2, 3.4, 7.2)],
   ]
   const count = regions.reduce((sum, [n]) => sum + n, 0)
   const seed = new Float32Array(count * 4), low = new Float32Array(count * 3), size = new Float32Array(count * 3)
@@ -193,6 +231,7 @@ export function createWeather(light: Light, outside: Outside, dense: boolean) {
     vertexShader: /* glsl */`
       attribute vec4 seed; attribute vec3 low, size;
       uniform float uTime, uRain; varying vec2 vAt; varying float vFade;
+      ${outOfDoors}
       void main() {
         float speed = mix(.55 + seed.w * .5, 7.5 + seed.w * 2.5, uRain);
         vec3 p = seed.xyz;
@@ -201,8 +240,8 @@ export function createWeather(light: Light, outside: Outside, dense: boolean) {
         at.x += mix(sin(uTime * (.5 + seed.w) + seed.x * 40.) * .22 - p.y * .8, (1. - p.y) * -.5, uRain);
         at.z += mix(cos(uTime * (.4 + seed.w) + seed.z * 40.) * .16, 0., uRain);
         vec3 view = (viewMatrix * vec4(at, 1.)).xyz;
-        float flake = .011 + seed.w * .017;
-        vec2 shape = mix(vec2(flake), vec2(.0035, .20 + seed.w * .16), uRain);
+        float flake = .012 + seed.w * seed.w * .020;
+        vec2 shape = mix(vec2(flake), vec2(.0035, .20 + seed.w * .16), uRain) * outOfDoors(at);
         view.xy += position.xy * shape;
         vAt = position.xy * 2.;
         vFade = smoothstep(.25, 1.1, -view.z);
@@ -211,9 +250,11 @@ export function createWeather(light: Light, outside: Outside, dense: boolean) {
     fragmentShader: /* glsl */`
       uniform vec3 uDaylight; uniform float uFall, uRain, uLit; varying vec2 vAt; varying float vFade;
       void main() {
-        float shape = mix(1. - smoothstep(.35, 1., length(vAt)), (1. - abs(vAt.x)) * (1. - vAt.y * vAt.y), uRain);
-        vec3 color = mix(vec3(1.05) * uDaylight + .15, vec3(.75, .82, .95) * uDaylight + .1, uRain);
-        gl_FragColor = vec4(color, shape * vFade * uFall * mix(.92, .34, uRain));
+        // A streak is thinner than a pixel, so its edges get sampled from outside it.
+        vec2 at = clamp(vAt, -1., 1.);
+        float shape = mix(1. - smoothstep(.35, 1., length(at)), (1. - abs(at.x)) * (1. - at.y * at.y), uRain);
+        vec3 color = mix(vec3(1.05) * uDaylight + .15, vec3(.75, .82, .95) * uDaylight + mix(.34, .08, uLit * step(uDaylight.r, .4)), uRain);
+        gl_FragColor = vec4(color, shape * vFade * uFall * mix(.96, .46, uRain));
       }`,
   }))
   mesh.frustumCulled = false

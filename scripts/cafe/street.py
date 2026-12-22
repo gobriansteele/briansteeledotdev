@@ -1,5 +1,6 @@
 """Out of doors: the shopfront you arrive at, and Minneapolis out the back."""
 import math
+import random
 
 import bmesh
 from mathutils import Matrix, Vector
@@ -51,6 +52,9 @@ def shopfront():
     plane('pavement', (-9, 8), (-9, FACE), -.02, 'pavement', 'street', scale=2.2, weight=.8)
     for x, w in ((-2.53, 1.62), (1.33, 2.1)):
         planter(x, w)
+        boughs(x, w)
+    garland()
+    pumpkins()
     a_board((.72, -1.22, -.02), 14)
 
 
@@ -116,6 +120,90 @@ def planter(x, w):
         for k in range(6):
             blooms.append((leaf_matrix((px, py, z), k * 60 + rng.uniform(-9, 9), rng.uniform(-22, 12), 0), .032, .0145, rng.random(), 1, .7))
     foliage('planter-bloom', blooms, 'petal')
+
+
+def sprigs(name, stems):
+    """Evergreen, as (foot, tip, tint, shade): a stem with needles all the way round."""
+    bm = bmesh.new()
+    col = bm.loops.layers.float_color.new('Col')
+    for foot, tip, tint, shade in stems:
+        way = tip - foot
+        length = way.length
+        way.normalize()
+        side = way.orthogonal().normalized()
+        over = way.cross(side)
+        for i in range(20):
+            t, a = .06 + .92 * i / 19, i * 2.4
+            out = side * math.cos(a) + over * math.sin(a)
+            root = foot.lerp(tip, t)
+            end = root + (way * .75 + out).normalized() * length * (.34 - .16 * t)
+            across = way.cross(out) * length * .032
+            face = bm.faces.new([bm.verts.new(p) for p in (root - across, root + across, end)])
+            for loop, tone in zip(face.loops, (.62, .62, 1)):
+                loop[col] = (tint, shade * tone, .35, 1)
+    finish(bm, name, 'spruce', '', normals=False, smooth=0)
+
+
+def berry(at, r=.011):
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)
+    finish(bm, 'berry', 'berry', '', at=at, smooth=180)
+
+
+def boughs(x, w):
+    """What the planters hold once the flowers are done: spruce, red dogwood and winterberry."""
+    y, h, stems = FACE - .30, .34, []
+    for i in range(int(w * 62)):
+        px, py = x + rng.uniform(-.47, .47) * w, y + rng.uniform(-.10, .10)
+        foot = Vector((px, py, h - .01))
+        lean = Vector((rng.uniform(-.8, .8), rng.uniform(-1.0, .3) - (py - y) * -2, rng.uniform(.35, 1.1))).normalized()
+        stems.append((foot, foot + lean * rng.uniform(.17, .28), rng.random(), rng.uniform(.6, 1)))
+    sprigs('planter-spruce', stems)
+    for i in range(int(w * 11)):
+        px, py = x + rng.uniform(-.42, .42) * w, y + rng.uniform(-.05, .08)
+        tall = rng.uniform(.34, .60)
+        sway = rng.uniform(-.09, .09)
+        tube('dogwood', [(px, py, h), (px + sway * .4, py - .01, h + tall * .5), (px + sway, py - .02, h + tall)], lambda t: .0052 - .0028 * t, 'dogwood', steps=3, segments=6)
+        tube('dogwood', [(px + sway * .4, py - .01, h + tall * .5), (px + sway * .4 + rng.choice((-1, 1)) * .05, py - .03, h + tall * .82)], lambda t: .0036 - .0018 * t, 'dogwood', steps=1, segments=5)
+    for i in range(int(w * 15)):
+        cx, cy, cz = x + rng.uniform(-.45, .45) * w, y - rng.uniform(.02, .13), h + rng.uniform(.07, .19)
+        for k in range(3):
+            berry((cx + rng.uniform(-.018, .018), cy + rng.uniform(-.01, .01), cz + rng.uniform(-.016, .016)))
+
+
+def garland():
+    """Spruce and small warm lights, swagged along the shopfront for the dark months."""
+    hooks = [LEFT + .01, -1.44, -.06, (RIGHT - .06) / 2, RIGHT - .01]
+    y, stems = FACE - .155, []
+    for a, b in zip(hooks, hooks[1:]):
+        steps = int((b - a) * 58)
+        def at(t):
+            return Vector((a + (b - a) * t, y, 2.77 - .15 * (1 - (2 * t - 1) ** 2)))
+        for i in range(steps):
+            t = i / steps
+            p, ahead = at(t), (at(t + .01) - at(t)).normalized() * rng.choice((-1, 1))
+            way = (ahead + Vector((0, rng.uniform(-.9, .1), rng.uniform(-.8, .7)))).normalized()
+            stems.append((p, p + way * rng.uniform(.17, .25), rng.random(), rng.uniform(.65, 1)))
+            if i % 6 == 2:
+                lathe('fairy', [(0, -.010), (.0075, -.004), (.0085, .003), (0, .011)], 'fairy', at=p + Vector((rng.uniform(-.02, .02), -.075, rng.uniform(-.06, .04))), segments=8)
+            if i % 13 == 4:
+                berry(p + Vector((0, -.08, -.02)), .015)
+    sprigs('garland', stems)
+
+
+def pumpkins():
+    top = .34
+    for x, dy, r, squash, turn in ((-3.02, -.02, .125, .78, 10), (-2.78, -.05, .085, .9, 70), (-1.98, -.03, .10, .82, 40), (.52, -.04, .095, .8, 20), (2.02, -.02, .13, .76, 50), (1.80, -.06, .08, .95, 0)):
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=16, radius=1)
+        for v in bm.verts:
+            a, flat = math.atan2(v.co.y, v.co.x), math.hypot(v.co.x, v.co.y)
+            rib = 1 - .10 * abs(math.cos(a * 5)) ** 5 * flat
+            dip = .22 * math.exp(-(flat / .30) ** 2)
+            v.co = Vector((v.co.x * rib, v.co.y * rib, (v.co.z - math.copysign(dip, v.co.z)) * squash)) * r
+        at = Matrix.Translation((x, FACE - .30 + dy, top + r * squash * .72)) @ Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Rotation(math.radians(6), 4, 'X')
+        finish(bm, 'pumpkin', 'pumpkin', '', at=at, smooth=180)
+        tube('pumpkin-stem', [(0, 0, r * squash * .72), (.004, 0, r * squash * 1.02), (.022, .004, r * squash * 1.20)], lambda t: r * (.15 - .05 * t), 'pumpkin-stem', at=at, steps=3, segments=8)
 
 
 def a_board(at, turn):
@@ -202,11 +290,11 @@ def skyline():
 def trees():
     """The far bank's canopy. Nearer trees are grown in the page, so they can follow the seasons."""
     from mathutils import noise
-    def clump(at, r, tint, detail):
+    def clump(at, r, tint, detail, die=rng):
         bm = bmesh.new()
         col = bm.loops.layers.float_color.new('Col')
         bmesh.ops.create_icosphere(bm, subdivisions=detail, radius=1)
-        seed = Vector((rng.uniform(0, 99), rng.uniform(0, 99), 0))
+        seed = Vector((die.uniform(0, 99), die.uniform(0, 99), 0))
         for v in bm.verts:
             p = v.co.copy()
             n = noise.fractal(p * 1.7 + seed, 1, 2, 3)
@@ -220,6 +308,18 @@ def trees():
         d = rng.uniform(24, 86)
         x = 1.2 + d * rng.uniform(-.62, .95)
         clump((x, BACK + d, -7.0 - d * .075 + rng.uniform(-.7, 1.0)), rng.uniform(2.4, 4.6), rng.random(), 2)
+    # And on to the feet of the towers, all the way round to what the window seat sees.
+    # A die of their own, so adding a tree over there doesn't move a cup in here.
+    far = random.Random(77)
+    for i in range(130):
+        d = far.uniform(70, 235)
+        x = 1.2 + d * far.uniform(-.75, 1.75)
+        r = far.uniform(5, 9) * (.7 + d / 400)
+        clump((x, BACK + d, -14.2 + r * far.uniform(.1, .5)), r, far.random(), 1, far)
+    for i in range(46):
+        d = far.uniform(20, 72)
+        x = 1.2 + d * far.uniform(.9, 2.1)
+        clump((x, BACK + d, -7.6 - d * .06 + far.uniform(-.7, 1.0)), far.uniform(2.6, 4.8), far.random(), 2, far)
     # Rooftops tucked among the trees.
     for i in range(12):
         d = rng.uniform(16, 44)

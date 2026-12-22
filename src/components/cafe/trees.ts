@@ -3,7 +3,6 @@ import {
   type IUniform,
 } from 'three'
 import type { Light } from './light'
-import type { Season } from './mood'
 import { shared, sideTrees, type Outside } from './outdoors'
 
 function seeded(seed: number) {
@@ -13,7 +12,7 @@ function seeded(seed: number) {
   }
 }
 
-/** One sprig, drawn in white on nothing: leaves for three seasons, bare twigs for the fourth. */
+/** One sprig, drawn in white on nothing: leafy, or bare twigs for winter. */
 function sprig(bare: boolean) {
   const size = 256, element = document.createElement('canvas')
   element.width = element.height = size
@@ -57,9 +56,10 @@ function sprig(bare: boolean) {
 
 interface Plot { at: Vector3, tall: number }
 
-/** Trees grown from a seed when the page opens: trunk, boughs, twigs, and
- *  whatever the calendar has hung on them. In winter, that's lights. */
-export function createTrees(light: Light, outside: Outside, season: Season, dense: boolean) {
+/** Trees grown from a seed when the page opens: trunk, boughs, twigs and leaves.
+ *  `wear` strips them or dresses them again, because the weather can overrule the
+ *  calendar: a late snow should never land on green leaves. */
+export function createTrees(light: Light, outside: Outside, dense: boolean) {
   const random = seeded(424)
   const between = (a: number, b: number) => a + (b - a) * random()
   const plots: Plot[] = []
@@ -70,7 +70,7 @@ export function createTrees(light: Light, outside: Outside, season: Season, dens
   // Down the bank, so their crowns sit just under the skyline.
   for (const [x, d, top] of [[-3.4, 11, -1.1], [.2, 13.5, -1.7], [3.9, 10.5, .5], [7.4, 13, .9], [6.0, 18, -.9], [11.4, 17, 1.2], [-7.5, 16, -1.6], [2.4, 21, -2.4], [-2.2, 20, -2.6], [10.2, 23, -.9], [15.6, 22, .6]]) {
     const tall = between(7.4, 9.2)
-    plots.push({ at: new Vector3(x, top - tall * 1.02, -7.5 - d), tall })
+    plots.push({ at: new Vector3(x, top - .7 - tall * 1.02, -7.5 - d), tall })
   }
 
   const position: number[] = [], normal: number[] = [], sway: number[] = [], index: number[] = []
@@ -153,7 +153,7 @@ export function createTrees(light: Light, outside: Outside, season: Season, dens
     grow(at.clone().setY(at.y + .4), new Vector3(between(-.08, .08), 1, between(-.08, .08)).normalize(), tall * .52, tall * .021, dense ? 4 : 3)
   }
 
-  const uniforms = { ...light, ...outside, uTwig: { value: sprig(season.bare) } } as unknown as Record<string, IUniform>
+  const uniforms = { ...light, ...outside, uTwig: { value: null as CanvasTexture | null } } as unknown as Record<string, IUniform>
   const breeze = /* glsl */`
     vec3 sway(vec3 at, float give) {
       float gust = .55 + .45 * sin(uTime * .31 + at.x * .12);
@@ -197,23 +197,28 @@ export function createTrees(light: Light, outside: Outside, season: Season, dens
         if (a < .06) discard;
         float deep = clamp(length(vOut), 0., 1.2);
         vec3 n = normalize(vOut + vec3(0., .25, 0.));
-        ${season.bare ? /* glsl */`
-        vec3 color = vec3(.20, .145, .115) * (uDaylight * .8 + vec3(1., .80, .5) * uSunShare * (.35 + .65 * max(dot(n, uSunFrom), 0.)) * 1.5);
-        color = mix(color, vec3(.84, .89, .98) * (uDaylight * .85 + uSunShare * .25), uFrost * smoothstep(.35, .8, vnoise(vWorld.xz * 6. + vWorld.y * 3.)) * .75);
-        color += vec3(.20, .12, .07) * uLit * .10;` : /* glsl */`
+        vec3 color;
+        if (uBare > .5) {
+        color = vec3(.145, .105, .085) * (uDaylight * .8 + vec3(1., .80, .5) * uSunShare * (.35 + .65 * max(dot(n, uSunFrom), 0.)) * 1.5);
+        color = mix(color, vec3(.84, .89, .98) * (uDaylight * .85 + uSunShare * .25), uFrost * smoothstep(.45, .85, vnoise(vWorld.xz * 6. + vWorld.y * 3.)) * .6);
+        color += vec3(.20, .12, .07) * uLit * .10;
+        } else {
         float leaf = twig.r;
         vec3 base = mix(uFoliage, uFoliageLight, clamp(leaf * .55 + vShade.x * .55 - .1, 0., 1.));
+        base = mix(base, turning(clamp(vShade.x * 1.35 + leaf * .16 - .12, 0., 1.)) * 1.05, uAutumn);
         float open = mix(.25, 1., smoothstep(.25, 1., deep));
         float through = pow(max(dot(normalize(vWorld - cameraPosition), uSunFrom), 0.), 3.);
-        vec3 color = base * leaf * (uDaylight * open * (.75 + .35 * n.y) + vec3(1., .82, .5) * uSunShare * open * (max(dot(n, uSunFrom), 0.) * 1.9 + through * 2.2 + .25));
-        color += base * uLit * vec3(1., .55, .25) * .06;`}
+        color = base * leaf * (uDaylight * open * (.75 + .35 * n.y) + vec3(1., .82, .5) * uSunShare * open * (max(dot(n, uSunFrom), 0.) * 1.9 + through * 2.2 + .25));
+        color += base * uLit * vec3(1., .55, .25) * .06;
+        color = mix(color, vec3(.84, .89, .98) * (uDaylight * .8 + uSunShare * .25), uFrost * smoothstep(.45, .85, n.y * .5 + leaf * .6) * .8);
+        }
         gl_FragColor = vec4(haze(color, length(vWorld - cameraPosition), 1.), a);
       }`,
   }))
 
   const group = new Group()
   group.add(boughs, crown)
-  if (season.bare) {
+  {
     const strings = new BufferGeometry()
     strings.setAttribute('position', new BufferAttribute(new Float32Array(bulbs), 3))
     strings.setAttribute('seed', new BufferAttribute(new Float32Array(bulbSeed), 1))
@@ -232,5 +237,13 @@ export function createTrees(light: Light, outside: Outside, season: Season, dens
     group.add(twinkle)
   }
   for (const part of group.children) part.frustumCulled = false
-  return group
+
+  const sprigs = new Map<boolean, CanvasTexture>()
+  function wear(bare: boolean) {
+    if (!sprigs.has(bare)) sprigs.set(bare, sprig(bare))
+    uniforms.uTwig.value = sprigs.get(bare)!
+    light.uBare.value = bare ? 1 : 0
+    group.getObjectByName('twinkle')!.visible = bare
+  }
+  return { group, wear }
 }

@@ -388,6 +388,27 @@ export async function createPrints(images: { painting: Texture, ride: Texture })
         pen.fillRect(x, 0, w, height)
       }
     }),
+    rug: canvas(512, 512, (pen, width, height) => {
+      pen.fillStyle = '#e9dfc9'
+      pen.fillRect(0, 0, width, height)
+      pen.strokeStyle = '#4a3d33'
+      pen.lineWidth = 5
+      pen.lineCap = 'round'
+      // Knotted by hand, so nothing quite lines up.
+      const nudge = () => (random() - .5) * 9
+      for (let row = -1; row < 5; row++) for (let column = -1; column < 5; column++) {
+        const x = column * 128 + (row % 2 ? 64 : 0), y = row * 128 + 64
+        pen.beginPath()
+        pen.moveTo(x + nudge(), y - 128 + nudge()); pen.lineTo(x + 64 + nudge(), y + nudge())
+        pen.moveTo(x + 64 + nudge(), y + nudge()); pen.lineTo(x + nudge(), y + 128 + nudge())
+        pen.moveTo(x + 128 + nudge(), y - 128 + nudge()); pen.lineTo(x + 64 + nudge(), y + nudge())
+        pen.stroke()
+      }
+      for (let i = 0; i < 14000; i++) {
+        pen.fillStyle = random() > .5 ? 'rgba(255,250,235,.16)' : 'rgba(90,60,30,.07)'
+        pen.fillRect(random() * width, random() * height, 2, 6)
+      }
+    }),
     runner: canvas(256, 1708, (pen, width, height) => {
       pen.fillStyle = '#a8452a'
       pen.fillRect(0, 0, width, height)

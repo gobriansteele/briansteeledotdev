@@ -6,12 +6,14 @@ import {
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Coffee } from '@/lib/queries/coffee'
-import type { Weather } from '@/lib/weather'
+import type { Season } from '@/lib/season'
+import { leafless, type Weather } from '@/lib/weather'
 import { createLight, type Layer, type Lightmaps } from './light'
 import { createMachine, type Shot } from './machine'
 import { createMaterial, prepareTexture, type Kit } from './materials'
 import { createMirror } from './mirror'
-import { applyMood, blend, copyMood, moodFor, seasonFor } from './mood'
+import { createFallen } from './fallen'
+import { applyMood, blend, copyMood, moodFor, palettes } from './mood'
 import { createBeams, createFar, createOutside, createSky, createWeather } from './outdoors'
 import { createPost } from './post'
 import { createPrints } from './prints'
@@ -19,6 +21,25 @@ import { createTrees } from './trees'
 import { createWalk, type Place } from './walk'
 
 const ROOT = '/cafe/'
+/** Things on the pavement that come and go with the year. */
+const seasonal: Record<string, Season[]> = {
+  leaf: ['spring', 'summer', 'fall'], petal: ['spring', 'summer', 'fall'],
+  pumpkin: ['fall'], 'pumpkin-stem': ['fall'],
+  spruce: ['winter'], dogwood: ['winter'], berry: ['winter'], fairy: ['winter'],
+}
+
+/** The model travels zipped, since not every host zips a .glb for us. If one ever
+ *  does it on the way out too, the browser has already undone it by here. */
+async function unzip(path: string) {
+  const response = await fetch(path)
+  if (!response.ok) throw new Error(`${path} answered ${response.status}`)
+  const data = await response.arrayBuffer(), [a, b] = new Uint8Array(data, 0, 2)
+  if (a !== 0x1f || b !== 0x8b) return data
+  if ('DecompressionStream' in window) return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  const { gunzipSync } = await import('three/addons/libs/fflate.module.js')
+  return gunzipSync(new Uint8Array(data)).buffer as ArrayBuffer
+}
+
 const minneapolis = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: 'numeric', second: 'numeric', month: 'numeric', hourCycle: 'h23' })
 
 function localTime() {
@@ -33,6 +54,7 @@ export interface Placed { x: number, y: number, scale: number, shown: boolean }
 export interface CafeOptions {
   evening: boolean
   weather: Weather
+  season: Season
   calm: boolean
   /** 0 starts on the pavement, 1 at the bar. */
   start: 0 | 1
@@ -76,7 +98,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
   const [gltf, surfaces, lights, painting, ride] = await Promise.all([
-    track(loader.loadAsync(`${ROOT}cafe.glb`)),
+    track(unzip(`${ROOT}cafe.glb.gz`).then(model => loader.parseAsync(model, ROOT))),
     Promise.all(names.map(name => load(`${ROOT}textures/${name}.webp`, !name.endsWith('-n')))),
     Promise.all(atlases.map(atlas => Promise.all((['sky', 'sun', 'lamp'] as const).map(layer => lightmap(atlas, layer))))),
     load('/coffee-bar.webp'), load(`${ROOT}ride.webp`),
@@ -86,11 +108,11 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   const { light: scale, sun: sunAt } = gltf.scene.userData as { light: Kit['scale'], sun: [number, number, number] }
   const sunward = new Vector3(...sunAt)
   const light = createLight(sunward), outside = createOutside()
-  const { month } = localTime()
-  const season = seasonFor(month)
+  const { season } = options
+  outside.uAutumn.value = season === 'fall' ? 1 : 0
   const maps = Object.fromEntries(atlases.map((atlas, i) => [atlas, { sky: lights[i][0], sun: lights[i][1], lamp: lights[i][2] }])) as Lightmaps
   for (const set of Object.values(maps)) for (const map of Object.values(set)) map.anisotropy = 2
-  const kit: Kit = { light, maps, scale, prints, season, textures: Object.fromEntries(names.map((name, i) => [name, surfaces[i]])) as Record<string, Texture> }
+  const kit: Kit = { light, maps, scale, prints, palette: palettes[season], textures: Object.fromEntries(names.map((name, i) => [name, surfaces[i]])) as Record<string, Texture> }
 
   // --- Dress the model -------------------------------------------------------------
   const materials = new Map<string, ReturnType<typeof createMaterial>>()
@@ -132,7 +154,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
     // the inner skin alone, and light creeps round its edges, so the outer one helps.
     if (surface === 'brick' && zone === 'room') material.shadowSide = DoubleSide
     if (surface === 'window' || surface === 'glass') panes.push(material as MeshStandardMaterial)
-    const solid = zone !== 'far' && !material.transparent && !['bulb', 'opal', 'neon', 'upper-pane'].includes(surface)
+    const solid = zone !== 'far' && !material.transparent && !['bulb', 'opal', 'neon', 'fairy', 'upper-pane'].includes(surface)
     object.castShadow = solid && !['floor', 'ceiling', 'pavement', 'runner'].includes(surface)
     object.receiveShadow = solid
     if (material.transparent) object.renderOrder = surface.endsWith('letters') ? 3 : 2
@@ -142,11 +164,18 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   const find = (name: string) => nodes.get(name) as Object3D
   const sky = createSky(light, outside)
   scene.add(sky)
+  // Flowers, pumpkins or spruce: only what's in season is put out.
+  for (const [name, object] of nodes) {
+    const [surface, , zone] = name.split('|')
+    const when = seasonal[surface]
+    if (when && zone === 'street') object.visible = when.includes(season)
+  }
   const falling = createWeather(light, outside, !phone)
   const beams = createBeams(light, !phone)
-  const trees = createTrees(light, outside, season, !phone)
-  const twinkle = trees.getObjectByName('twinkle') as Points<BufferGeometry, ShaderMaterial> | undefined
-  scene.add(falling.mesh, beams.group, trees)
+  const trees = createTrees(light, outside, !phone)
+  const twinkle = trees.group.getObjectByName('twinkle') as Points<BufferGeometry, ShaderMaterial> | undefined
+  scene.add(falling.mesh, beams.group, trees.group)
+  if (season === 'fall') scene.add(createFallen(light, outside, !phone))
 
   const machine = createMachine(find, light)
   scene.add(machine.extras)
@@ -219,13 +248,15 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   const post = createPost(renderer)
   const walk = createWalk(camera)
   let evening = options.evening, weather = options.weather, settling = 2, sinceReflect = 0
-  let target = moodFor(evening, weather)
+  let target = moodFor(evening, weather, season)
   const mood = copyMood(target)
+  const dress = () => trees.wear(leafless(season, weather))
+  dress()
   prints.setWeather(weather)
 
   let shadowed = false
   function relight() {
-    applyMood(mood, light, outside, season)
+    applyMood(mood, light, outside, palettes[season])
     sun.intensity = Math.PI * 1.55 * mood.sun
     // Dimmed, never removed: taking a light away recompiles every material.
     const shining = mood.sun > .004
@@ -439,13 +470,14 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
     setEvening(next: boolean) {
       evening = next
       machine.state.evening = next
-      target = moodFor(evening, weather)
+      target = moodFor(evening, weather, season)
       settling = 2
     },
     setWeather(next: Weather) {
       weather = next
       prints.setWeather(next)
-      target = moodFor(evening, weather)
+      dress()
+      target = moodFor(evening, weather, season)
       settling = 2
     },
     setCoffee: (coffee: Coffee | null) => prints.setCoffee(coffee),
