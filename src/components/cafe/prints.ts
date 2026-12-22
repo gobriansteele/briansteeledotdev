@@ -306,6 +306,28 @@ function gold(pen: Pen, top: number, bottom: number) {
   return leaf
 }
 
+/** The shops over the road, top to bottom in the order scripts/cafe/block.py hangs them. */
+const shops: [name: string, board: string, letters: string, hand?: boolean][] = [
+  ['Bicycles', '#22344e', '#efe2c4'], ['Books', '#1f4a3c', '#e6bd6a'], ['Hardware', '#7c2d22', '#f0dfba'], ['Flowers', '#8b9a7a', '#23382c', true],
+  ['Bakery', '#2b6468', '#f4e8cc', true], ['Records', '#23211f', '#e0a038'], ['Lunch', '#a63a26', '#f8ecd0'], ['Barber', '#22344e', '#f0dfba'],
+]
+
+function drawSigns(fonts: Fonts) {
+  return (pen: Pen, width: number, height: number) => {
+    const tall = height / shops.length
+    shops.forEach(([name, board, letters, hand], i) => {
+      const y = i * tall
+      pen.fillStyle = board
+      pen.fillRect(0, y, width, tall)
+      pen.strokeStyle = pen.fillStyle = letters
+      pen.lineWidth = 3
+      pen.strokeRect(12, y + 11, width - 24, tall - 22)
+      if (hand) text(pen, name, width / 2, y + tall * .74, `700 ${tall * .82}px ${fonts.hand}`, { spacing: 5 })
+      else text(pen, name.toUpperCase(), width / 2, y + tall * .725, `720 ${tall * .60}px ${i % 2 ? fonts.display : fonts.body}`, { spacing: 20 })
+    })
+  }
+}
+
 export async function createPrints(images: { painting: Texture, ride: Texture }) {
   const fonts = await loadFonts()
   const random = seeded(31)
@@ -328,6 +350,7 @@ export async function createPrints(images: { painting: Texture, ride: Texture })
     }),
     sign: canvas(2048, 131, fascia(fonts, '#17473a')),
     signLit: canvas(2048, 131, fascia(fonts, '#071a13')),
+    signs: canvas(1024, 1024, drawSigns(fonts)),
     window: canvas(1024, 578, (pen, width) => {
       // Lettered on an arc, as a sign painter would.
       const word = 'Espresso', radius = 1150

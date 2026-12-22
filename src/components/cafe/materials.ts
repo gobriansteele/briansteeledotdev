@@ -2,11 +2,14 @@ import {
   Color, DoubleSide, FrontSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, ShaderChunk, SRGBColorSpace,
   Vector2, type Material, type Texture,
 } from 'three'
-import { noise, type Light, type Lightmaps } from './light'
+import { asphalt, bicycle } from './block'
+import { noise, type Layer, type Light, type Lightmaps } from './light'
+import type { Outside } from './outdoors'
 import type { Prints } from './prints'
 
-type Atlas = 'room' | 'props' | 'street' | ''
-type Zone = 'room' | 'street' | 'far'
+export type Atlas = 'room' | 'props' | 'street' | 'block' | ''
+/** `street` is the café's own front; `block` is everyone else's. */
+export type Zone = 'room' | 'street' | 'block' | 'far'
 
 interface Surface {
   /** Finished colour, or the colour a photographed texture is graded towards. */
@@ -27,6 +30,8 @@ interface Surface {
   opacity?: number
   /** Extra GLSL run once colour, roughness and normal are known. */
   detail?: string
+  /** GLSL functions that `detail` calls. */
+  helpers?: string
   double?: boolean
   sheen?: string
 }
@@ -129,10 +134,13 @@ const outside = /* glsl */`
   float puddle = smoothstep(.45, .62, fbm(vWorld.xz * .8));
   diffuseColor.rgb *= 1. - uWet * up * .45;
   roughnessFactor = mix(roughnessFactor, mix(.45, .06, puddle), uWet * up);
-  float drift = smoothstep(.18, .62, up * (.45 + fbm(vWorld.xz * 2.6) * .9)) * uSnow;
+  float drift = smoothstep(.18, .62, up * (.45 + fbm(vWorld.xz * 2.6) * .9)) * uSnow * (1. - cleared);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .90, .96), drift);
   roughnessFactor = mix(roughnessFactor, .92, drift);
 `
+
+/** A street's worth of trim in one mesh, each piece carrying its own colour. */
+const painted = 'diffuseColor.rgb = vTint * vTint;'
 
 const surfaces: Record<string, Surface> = {
   floor: { texture: 'floor', color: '#a87a4b', roughness: [.22, .62], bump: 1.6, shine: .9 },
@@ -206,6 +214,20 @@ const surfaces: Record<string, Surface> = {
   'dial-steam': { print: 'dialSteam', rough: .6, shine: .2 }, 'dial-pump': { print: 'dialPump', rough: .6, shine: .2 },
   needle: { color: '#15100c', rough: .5 },
   sign: { print: 'sign', rough: .5, metal: .25 },
+  'brick-red': { texture: 'brick', color: '#a2543d', roughness: [.75, 1], bump: 1.5, shine: .3 },
+  'brick-ox': { texture: 'brick', color: '#8a3d2d', roughness: [.75, 1], bump: 1.5, shine: .3 },
+  'brick-buff': { texture: 'brick', color: '#d3b68c', roughness: [.75, 1], bump: 1.3, shine: .3 },
+  'brick-brown': { texture: 'brick', color: '#80523e', roughness: [.75, 1], bump: 1.5, shine: .3 },
+  'brick-dull': { texture: 'brick', color: '#8d6350', roughness: [.8, 1], bump: 1, shine: .2 },
+  asphalt: { color: '#716e6b', rough: .93, detail: asphalt, helpers: bicycle, shine: .5 },
+  kerbstone: { color: '#b1a899', rough: .9, detail: 'diffuseColor.rgb *= .82 + .3 * vnoise(vWorld.xz * 34.) + .10 * step(.012, abs(fract((vWorld.x + vWorld.z) / 1.8) - .5));' },
+  paint: { color: '#ffffff', rough: .55, detail: painted, shine: .6 },
+  'iron-paint': { color: '#ffffff', rough: .5, detail: painted, shine: .6 },
+  canvas: { color: '#ffffff', rough: .95, detail: `${painted} diffuseColor.rgb *= 1.08;`, double: true, shine: .2 },
+  'car-paint': { color: '#ffffff', rough: .34, coat: .9, detail: painted },
+  'car-glass': { color: '#10161a', rough: .06, shine: 1.5 },
+  'street-sign': { print: 'signs', rough: .6, shine: .4 },
+  spire: { color: '#4f7d6e', rough: .7 },
 }
 
 function graded(target: string, texture?: string) {
@@ -218,26 +240,31 @@ function graded(target: string, texture?: string) {
 export interface Kit {
   light: Light
   maps: Lightmaps
-  scale: { sky: number, sun: number, lamp: number }
+  scale: Record<Layer, number>
+  /** The block's light was measured on its own. */
+  blockScale: Record<Layer, number>
+  outside: Outside
   textures: Record<string, Texture>
   prints: Prints
   /** Leaf and flower colours for the time of year. */
   palette: { leaf: string, light: string, petal: string }
 }
 
-const dappledLights = ShaderChunk.lights_fragment_begin.replace(
+const dappledLights = (shade: string) => ShaderChunk.lights_fragment_begin.replace(
   'getDirectionalLightInfo( directionalLight, directLight );',
-  'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= dapple();',
+  `getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= ${shade};`,
 )
 
 /** Teaches a standard material about baked light, live dappled sun and
  *  reflections that line up with the walls of the room. */
 function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas, zone: Zone, surface: Surface, baked: boolean, tint: boolean, sway: boolean }) {
   const { atlas, zone, surface, baked, tint, sway } = options
-  const { light, maps, scale } = kit
-  material.customProgramCacheKey = () => JSON.stringify([atlas !== '', zone, baked, tint, sway, surface.detail, surface.roughness, surface.shine])
+  const { light, maps, outside: air } = kit, block = zone === 'block', scale = block ? kit.blockScale : kit.scale
+  // Mist lies over the street, and the café's own pavement has to meet it halfway.
+  const misty = block || (zone === 'street' && surface.texture === 'pavement')
+  material.customProgramCacheKey = () => JSON.stringify([atlas !== '', zone, misty, baked, tint, sway, surface.detail, surface.roughness, surface.shine])
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, light, {
+    Object.assign(shader.uniforms, light, block && { uSunShare: air.uSunShare }, misty && { uHorizon: air.uHorizon, uHaze: air.uHaze, uFlash: air.uFlash }, {
       uScale: { value: [scale.sky, scale.sun, scale.lamp] },
       uLeafLight: { value: new Color(kit.palette.light) },
       uVariegation: { value: material.name === 'leaf' ? 1 : .25 },
@@ -273,15 +300,24 @@ function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas,
         ${atlas ? 'uniform sampler2D bakeSky, bakeSun, bakeLamp; varying vec2 vBakeUv;' : ''}
         ${baked ? 'varying vec4 vBakeSky; varying vec3 vBakeSun, vBakeLamp;' : ''}
         ${tint ? 'varying vec3 vTint;' : ''}
-        vec3 baked; float shelter;
+        vec3 baked; float shelter, cleared = 0.;
+        ${misty ? 'uniform float uHaze, uFlash; uniform vec3 uHorizon;' : ''}
+        ${block ? 'uniform float uSunShare; float sunlit; float dapple();' : ''}
         void gather() {
           vec3 sky, sun, lamp;
           shelter = 1.;
           ${atlas
             ? 'sky = texture2D(bakeSky, vBakeUv).rgb; sun = texture2D(bakeSun, vBakeUv).rgb; lamp = texture2D(bakeLamp, vBakeUv).rgb;'
             : baked ? 'sky = vBakeSky.rgb; sun = vBakeSun; lamp = vBakeLamp; shelter = vBakeSky.a;' : 'sky = vec3(.4); sun = vec3(.1); lamp = vec3(.1);'}
-          baked = sky * sky * uScale[0] * ${zone === 'room' ? 'uSkyIn' : 'uSkyOut'}
-            + sun * sun * uScale[1] * uBounce + lamp * lamp * uScale[2] * uLamp${zone === 'street' ? ' * 2.4' : ''};
+          ${block ? /* glsl */`
+          // Out here the bake holds the sun itself. Trees only break it up in places.
+          sunlit = dot(sun * sun, vec3(.33)) * uScale[1];
+          // Brighter with every step away, as a street looks from indoors, but level with
+          // the café's own pavement where the two meet.
+          float over = smoothstep(0., 7., max(vWorld.x - 4., vWorld.z - 4.4));
+          sun *= sqrt(mix(1., dapple(), .6 * smoothstep(.40, .62, fbm(vWorld.xz * .16 + vWorld.y * .1 + 2.))));` : ''}
+          baked = sky * sky * uScale[0] * ${zone === 'room' ? 'uSkyIn' : block ? 'uSkyOut * (1. + .5 * over)' : 'uSkyOut'}
+            + sun * sun * uScale[1] * ${block ? 'uSunShare * (1.55 + 1.6 * over)' : 'uBounce'} + lamp * lamp * uScale[2] * uLamp${zone === 'room' ? '' : ' * 2.4'};
         }
         // Sunlight that has come through the trees outside.
         float dapple() {
@@ -295,12 +331,13 @@ function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas,
           open = mix(open, .30 + .70 * limbs, uBare);
           return mix(1., mix(.16, 1.12, open), uDapple);
         }
-        ${tilt}`)
+        ${tilt}
+        ${surface.helpers ?? ''}`)
       .replace('#include <roughnessmap_fragment>', /* glsl */`#include <roughnessmap_fragment>
         ${surface.roughness ? `roughnessFactor = mix(${surface.roughness[0].toFixed(3)}, ${surface.roughness[1].toFixed(3)}, diffuseColor.a); diffuseColor.a = 1.;` : ''}`)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
         ${surface.detail ? `{ ${surface.detail} }` : ''}
-        ${zone === 'street' ? `{ ${outside} }` : ''}
+        ${zone === 'street' || block ? `{ ${outside} }` : ''}
         gather();`)
       .replace('#include <lights_fragment_maps>', /* glsl */`
         {
@@ -318,7 +355,9 @@ function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas,
           #endif
         #endif`)
     // A polished edge can throw back more sun than a half-float can hold.
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(40.));\n#include <opaque_fragment>')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(40.));\n'
+      + (misty ? 'outgoingLight = mix(outgoingLight, uHorizon + uFlash * .5, clamp(1. - exp(-length(vViewPosition) * mix(.0006, .022, uHaze)), 0., .97));\n' : '')
+      + '#include <opaque_fragment>')
     // Reflections meet the walls instead of floating at infinity.
     shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>', /* glsl */`
       #ifdef USE_ENVMAP
@@ -335,14 +374,17 @@ function brew(material: MeshStandardMaterial, kit: Kit, options: { atlas: Atlas,
         return textureLod(envMap, envMapRotation * r, roughnessToMip(rough)).rgb * envMapIntensity;
       }
       #endif`)
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', dappledLights)
+    // The block has no live shadows. Its sun is all in the bake, but for the glint.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', dappledLights(block ? 'smoothstep(.12, .34, sunlit)' : 'dapple()'))
+    if (block) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directDiffuse = vec3(0.);')
   }
 }
 
 
 export function createMaterial(name: string, kit: Kit, { atlas, zone, baked, tint }: { atlas: Atlas, zone: Zone, baked: boolean, tint: boolean }): Material {
   // Lamplight colour, and how hard it burns by night and by day.
-  const glow: Record<string, [string, number, number]> = { bulb: ['#ffcf94', 9, 4.5], opal: ['#ffdcae', 2.4, 1.2], neon: ['#ff4a1e', 3.4, 1.5], fairy: ['#ffb866', 8, 3] }
+  const glow: Record<string, [string, number, number]> = { bulb: ['#ffcf94', 9, 4.5], opal: ['#ffdcae', 2.4, 1.2], neon: ['#ff4a1e', 3.4, 1.5], fairy: ['#ffb866', 8, 3], 'lantern-glass': ['#ffd6a0', 6.5, 1.1] }
+  if (name.startsWith('signal-')) return Object.assign(new MeshBasicMaterial(), { name })
   if (glow[name]) {
     const lit = new MeshBasicMaterial({ color: new Color(glow[name][0]) })
     lit.name = name

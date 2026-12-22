@@ -46,6 +46,20 @@ export const shared = /* glsl */`
     float thick = 1. - exp(-distance_ * mix(.0006, .022, uHaze) * amount);
     return mix(color, uHorizon + uFlash * .5, clamp(thick, 0., .97));
   }
+  // The sky, clouds and all, in any direction above the horizon.
+  vec3 heavens(vec3 d) {
+    float h = max(d.y, 0.);
+    vec3 color = mix(uHorizon, uZenith, 1. - exp(-h * 3.4));
+    vec2 p = d.xz / (h + .16) * 1.15 + vec2(uTime * .0045, 0.);
+    float puff = fbm(p * 1.5) + .42 * fbm(p * 5.) - .20;
+    float cloud = smoothstep(.72 - uCover * .62, 1.02 - uCover * .52, puff) * smoothstep(.0, .10, d.y);
+    float under = smoothstep(.40, .95, fbm(p * 1.5 + vec2(.10, .07)));
+    float toSun = max(dot(d, uSunFrom), 0.);
+    color += vec3(1., .78, .48) * uSunShare * (pow(toSun, 900.) * 40. + pow(toSun, 9.) * .55);
+    color = mix(color, uCloud * mix(1.12, .74, under), cloud * .92);
+    float star = step(.9982, hash12(floor(d.xz / (h + .25) * 190.))) * smoothstep(.12, .5, h) * uLit * (1. - cloud);
+    return color + star * (.4 + .6 * sin(uTime * 2. + d.x * 300.));
+  }
 `
 
 const passWorld = /* glsl */`
@@ -60,9 +74,6 @@ const passWorld = /* glsl */`
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `
-
-/** Street trees beyond the window seat, as [x, z, height]. */
-export const sideTrees = [[7.6, -1.2, 6.6], [8.8, -5.4, 7.4], [12.5, -9.6, 8.2], [13.4, -2.6, 8.8], [10.4, 3.4, 7.2], [16, -6.4, 9.4], [17, 1.5, 9]] as const
 
 export function createFar(name: string, light: Light, outside: Outside): Material {
   const bodies: Record<string, string> = {
@@ -101,19 +112,6 @@ export function createFar(name: string, light: Light, outside: Outside): Materia
       vec3 wall = vTint.rgb * vTint.rgb;
       vec3 light = uDaylight * (.42 + .25 * n.y) + vec3(1., .8, .55) * uSunShare * max(dot(n, uSunFrom), 0.) * 1.2;
       vec3 color = wall * light;
-      if (vWorld.y > -1.) {
-        // Close enough across the road to have clapboard, trim and someone home.
-        float v = vWorld.y + .45, u = dot(vWorld.xz, normalize(vec2(n.z, -n.x) + 1e-5));
-        if (abs(n.y) < .2) {
-          color *= .90 + .14 * smoothstep(.0, .25, fract(v / .19));
-          vec2 cell = vec2(floor(u / 1.75), 0.), at = vec2(abs(fract(u / 1.75) - .5) * 1.75, abs(v - 1.62));
-          float trim = step(at.x, .52) * step(at.y, .80), pane = step(at.x, .42) * step(at.y, .70) * (1. - step(at.y, .025));
-          vec3 glass = mix(uZenith, uHorizon, .7) * .42 + vec3(1., .54, .20) * uLit * 1.15 * step(.35, hash12(cell + floor(vWorld.z * .2)));
-          color = mix(color, vec3(.86, .83, .76) * light, trim);
-          color = mix(color, glass, pane);
-          color *= mix(.72, 1., smoothstep(0., .4, v));
-        } else color *= .86 + .2 * step(.5, fract(vWorld.y / .16)) * hash12(floor(vWorld.zy * vec2(4., 6.)));
-      }
       color = mix(color, vec3(.84, .89, .98) * (uDaylight * .8 + uSunShare * .2), smoothstep(.3, .6, n.y) * smoothstep(.25, .6, uFrost + (fbm(vWorld.zy * 1.6) - .5) * .8));
       gl_FragColor = vec4(haze(color, length(vWorld - cameraPosition), 1.), 1.);`,
     ground: /* glsl */`
@@ -135,30 +133,13 @@ export function createFar(name: string, light: Light, outside: Outside): Materia
       }
       float drifts = smoothstep(.62 - uFrost * .75, .95 - uFrost * .6, patches * .6 + tufts * .5);
       color = mix(color, vec3(.80, .86, .95), drifts * step(.02, uFrost));
-      float shade = 1.;
-      if (vWorld.y > -1.) {
-        // The side street: verge, kerb, asphalt, kerb, front lawns.
-        float road = step(18.6, vWorld.x) * step(vWorld.x, 23.4), kerb = step(18.35, vWorld.x) * step(vWorld.x, 23.65) - road;
-        color = mix(color, mix(vec3(.13, .13, .14), vec3(.55, .58, .62), uSnow * .5) * (.8 + .4 * tufts), road);
-        color = mix(color, vec3(.52, .50, .47), kerb);
-        vec2 downsun = -normalize(uSunFrom.xz);
-        float crowns = .26 * uSunShare * smoothstep(.38, .58, fbm(vWorld.xz * 2.2));
-        for (int i = 0; i < 7; i++) {
-          vec2 from = vWorld.xz - trunks[i];
-          float along = dot(from, downsun), across = abs(dot(from, vec2(-downsun.y, downsun.x)));
-          shade *= 1. - .62 * exp(-dot(from, from) * 5.);
-          shade *= 1. - .45 * uSunShare * smoothstep(.17 + along * .02, .05, across) * step(0., along) * exp(-along * .10);
-          shade *= 1. - crowns * smoothstep(3.6, 1.2, length(from - downsun * 9.));
-        }
-      }
       color *= uDaylight * .62 + vec3(1., .82, .58) * uSunShare * .55 + vec3(1., .6, .3) * uLit * .03;
-      gl_FragColor = vec4(haze(color * shade, length(vWorld - cameraPosition), 1.4), 1.);`,
+      gl_FragColor = vec4(haze(color, length(vWorld - cameraPosition), 1.4), 1.);`,
   }
   return Object.assign(new ShaderMaterial({
     uniforms: { ...light, ...outside } as unknown as Record<string, IUniform>,
     vertexShader: passWorld,
     fragmentShader: `${shared} varying vec3 vWorld; varying vec3 vNormalW; varying vec2 vUv2; varying vec4 vTint;
-      ${name === 'ground' ? `const vec2 trunks[7] = vec2[7](${sideTrees.map(([x, z]) => `vec2(${x.toFixed(2)}, ${z.toFixed(2)})`).join(', ')});` : ''}
       void main() { vec3 n = normalize(vNormalW); ${bodies[name]} }`,
   }), { name })
 }
@@ -171,17 +152,7 @@ export function createSky(light: Light, outside: Outside) {
     fragmentShader: /* glsl */`${shared} varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
-        float h = max(d.y, 0.);
-        vec3 color = mix(uHorizon, uZenith, 1. - exp(-h * 3.4));
-        float toSun = max(dot(d, uSunFrom), 0.);
-        color += vec3(1., .78, .48) * uSunShare * (pow(toSun, 900.) * 40. + pow(toSun, 9.) * .55);
-        vec2 p = d.xz / (h + .16) * 1.15 + vec2(uTime * .0045, 0.);
-        float puff = fbm(p * 1.5) + .42 * fbm(p * 5.) - .20;
-        float cloud = smoothstep(.72 - uCover * .62, 1.02 - uCover * .52, puff) * smoothstep(.0, .10, d.y);
-        float under = smoothstep(.40, .95, fbm(p * 1.5 + vec2(.10, .07)));
-        color = mix(color, uCloud * mix(1.12, .74, under), cloud * .92);
-        float star = step(.9982, hash12(floor(d.xz / (h + .25) * 190.))) * smoothstep(.12, .5, h) * uLit * (1. - cloud);
-        color += star * (.4 + .6 * sin(uTime * 2. + d.x * 300.));
+        vec3 color = heavens(d);
         color = mix(color, uHorizon, uHaze * .8);
         color += uFlash * vec3(.8, .85, 1.) * .9;
         gl_FragColor = vec4(color, 1.);
@@ -204,7 +175,9 @@ export function createWeather(light: Light, outside: Outside, dense: boolean) {
   const regions: [number, Vector3, Vector3][] = [
     [Math.round(1900 * share), new Vector3(-8, -.1, .35), new Vector3(15, 7, 5.2)],
     [Math.round(2400 * share), new Vector3(-5, -4, -21), new Vector3(20, 14, 13)],
-    [Math.round(1300 * share), new Vector3(3.3, -2, -9), new Vector3(9, 9, 15)],
+    [Math.round(1700 * share), new Vector3(3.3, -.2, -12), new Vector3(13, 9, 17)],
+    // Over the front street.
+    [Math.round(1500 * share), new Vector3(-14, -.2, 5.2), new Vector3(30, 9, 10)],
     // Just the other side of the glass, where you'd notice.
     [Math.round(460 * share), new Vector3(-.9, .2, -10.4), new Vector3(4.6, 3.4, 2.5)],
     [Math.round(620 * share), new Vector3(3.2, .2, -7.4), new Vector3(2.2, 3.4, 7.2)],

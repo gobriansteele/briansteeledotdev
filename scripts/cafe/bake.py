@@ -2,10 +2,12 @@
 
     python scripts/cafe/bake.py cafe.blend out/ <target> <layer> [size] [samples]
 
-Targets: room, props, street (lightmaps), vertex (per-vertex light) or season
-         (the same, for things that are only out for part of the year).
+Targets: room, props, street, block (lightmaps), vertex (per-vertex light), season
+         (the same, for things that are only out for part of the year) or trim (the
+         same, for the shops, cars and lamp posts of the neighbourhood).
 Layers:  sky   daylight falling in from every window
-         sun   what the sunbeams bounce around the room (the beams are live)
+         sun   what the sunbeams bounce around the room (the beams are live). The
+               block is too big for live shadows, so there it's the sun itself too
          lamp  pendants, neon and lanterns
          ao    occlusion, for the metalwork
          uv    lay out the lightmaps (run once, first)
@@ -13,6 +15,7 @@ Layers:  sky   daylight falling in from every window
 Light adds up, so the page mixes these layers to match the time of day, the
 light switch and the weather in Minneapolis without baking again.
 """
+import json
 import math
 import os
 import sys
@@ -25,18 +28,24 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import looks
+from block import LAMP_TOP, STREET_LAMPS, WALK
 from room import BACK_WINDOW, BAR_LAMPS, BOARD_LAMP, DOOR, RIGHT_WINDOWS, SHOP_WINDOWS, TABLE_LAMPS, TRANSOM, WALL_LAMPS
 
 SUN = Vector((-.72, .60, -.30)).normalized()
 OUTDOORS = {'city', 'city-halo', 'city-dark', 'canopy', 'house', 'ground'}
-UNLIT = OUTDOORS | looks.CLEAR | {'bulb', 'opal', 'neon', 'fairy', 'upper-pane', 'sign'}
+UNLIT = OUTDOORS | looks.CLEAR | set(looks.GLOW) | {'upper-pane', 'sign', 'pane', 'shop-pane'}
+# What can see the neighbourhood. The café is lit as if from open sky, so nothing over
+# the road can dim the room.
+OUTSIDE = {'street', 'block', 'trim'}
 
 
 def belongs(obj, target):
     if obj.type != 'MESH':
         return False
+    name = obj.data.materials[0].name
+    if obj.get('block'):
+        return name not in UNLIT and target == ('block' if obj['atlas'] else 'trim')
     if target in ('vertex', 'season'):
-        name = obj.data.materials[0].name
         return not obj['atlas'] and name not in UNLIT and (name in looks.SEASONAL) == (target == 'season')
     return obj['atlas'] == target
 
@@ -76,7 +85,7 @@ def fuse(target, scaled=False):
 
 def layout():
     """Unwrap each atlas with texel density set by the parts' weights."""
-    for target, margin in (('room', .0016), ('props', .0016), ('street', .003)):
+    for target, margin in (('room', .0016), ('props', .0016), ('street', .003), ('block', .0016)):
         obj, parts = fuse(target, scaled=True)
         obj.data.uv_layers.new(name='light')
         bpy.ops.object.select_all(action='DESELECT')
@@ -124,7 +133,7 @@ def lamp(kind, name, at, energy, color=(1, 1, 1), **props):
     return obj
 
 
-def light(layer):
+def light(layer, target):
     scene = bpy.context.scene
     world = bpy.data.worlds.new('sky')
     scene.world = world
@@ -143,7 +152,7 @@ def light(layer):
         for position, color in ((.02, (.42, .44, .40, 1)), (.10, (.98, 1.0, 1.02, 1))):
             stops.new(position).color = color
         back.inputs[1].default_value = 1
-        for hole, axis, plane, way in ((BACK_WINDOW, 'y', 7.62, -1), *((h, 'x', 3.02, -1) for h in RIGHT_WINDOWS), *((h, 'y', -.14, 1) for h in (*SHOP_WINDOWS, DOOR, TRANSOM))):
+        for hole, axis, plane, way in () if target in ('block', 'trim') else ((BACK_WINDOW, 'y', 7.62, -1), *((h, 'x', 3.02, -1) for h in RIGHT_WINDOWS), *((h, 'y', -.14, 1) for h in (*SHOP_WINDOWS, DOOR, TRANSOM))):
             u, v = (hole[0] + hole[1]) / 2, (hole[2] + hole[3]) / 2
             portal = lamp('AREA', 'portal', (plane, u, v) if axis == 'x' else (u, plane, v), 1, shape='RECTANGLE', size=hole[1] - hole[0], size_y=hole[3] - hole[2])
             portal.data.cycles.is_portal = True
@@ -166,6 +175,13 @@ def light(layer):
         x, y, z = BOARD_LAMP
         board = lamp('AREA', 'board-lamp', (x, y, z - .03), 11, warm, shape='RECTANGLE', size=.66, size_y=.03)
         board.rotation_euler = (math.radians(26), 0, 0)
+        if target in OUTSIDE:
+            for x, y in STREET_LAMPS:
+                lamp('POINT', 'street-lamp', (x, y, WALK + LAMP_TOP), 240, (1, .74, .46), shadow_soft_size=.16)
+            for at, turn, width in json.loads(scene['spills']):
+                spill = lamp('AREA', 'spill', at, 38 * width, (1, .72, .44), shape='RECTANGLE', size=width * .9, size_y=.9)
+                turn = math.radians(turn)
+                spill.rotation_euler = Vector((math.sin(turn), -math.cos(turn), -.75)).to_track_quat('-Z', 'Z').to_euler()
 
 
 def hide(layer, target):
@@ -173,13 +189,38 @@ def hide(layer, target):
         if obj.type != 'MESH':
             continue
         name = obj.data.materials[0].name if obj.data.materials else ''
-        away = name in looks.CLEAR or name in {'bulb', 'opal', 'fairy'} or obj.name.split('.')[0] in {'door', 'bell'} and target != 'vertex'
+        away = name in looks.CLEAR or name in looks.GLOW and name != 'neon' or obj.get('block') and target not in OUTSIDE or obj.name.split('.')[0] in {'door', 'bell'} and target != 'vertex'
         if name in OUTDOORS or name in looks.SEASONAL:
             away = True
         # Winter's boughs stand where summer's flowers were.
         if target == 'season' and obj.name.split('.')[0] in {'planter-green', 'planter-bloom'}:
             away = True
         obj.hide_render = away
+
+
+def mend(obj, data):
+    """A corner tucked behind something, like a wing behind its wheel, is black, and
+    that would smear over the whole panel. Those take their light from the corners next door."""
+    from mathutils.bvhtree import BVHTree
+    mesh = obj.data
+    count = len(mesh.vertices)
+    at, normal, edges = np.empty(count * 3, np.float32), np.empty(count * 3, np.float32), np.empty(len(mesh.edges) * 2, np.int32)
+    mesh.vertices.foreach_get('co', at); mesh.vertices.foreach_get('normal', normal); mesh.edges.foreach_get('vertices', edges)
+    at, normal, edges = at.reshape(-1, 3), normal.reshape(-1, 3), edges.reshape(-1, 2)
+    tree = BVHTree.FromPolygons(at.tolist(), [tuple(p.vertices) for p in mesh.polygons])
+    good = np.array([tree.ray_cast(Vector(p + n * .004), Vector(n), .08)[0] is None for p, n in zip(at, normal)])
+    hidden = int((~good).sum())
+    for _ in range(12):
+        total, seen = np.zeros((count, 3), np.float32), np.zeros(count, np.float32)
+        for a, b in (edges.T, edges.T[::-1]):
+            np.add.at(total, a, data[b] * good[b, None]); np.add.at(seen, a, good[b])
+        fill = ~good & (seen > 0)
+        if not fill.any():
+            break
+        data[fill] = total[fill] / seen[fill, None]
+        good |= fill
+    print(f'mended {hidden - int((~good).sum())} of {hidden} hidden corners, {count} in all', flush=True)
+    return data
 
 
 def bake(target, layer, out, size, samples):
@@ -190,7 +231,7 @@ def bake(target, layer, out, size, samples):
     for part in parts:
         part.hide_render = True
     obj.hide_render = False
-    light(layer)
+    light(layer, target)
     scene.render.engine = 'CYCLES'
     c = scene.cycles
     c.device, c.samples, c.use_denoising = 'CPU', samples, False
@@ -203,7 +244,7 @@ def bake(target, layer, out, size, samples):
     bake_ = scene.render.bake
     bake_.margin, bake_.use_clear = 0, True
     bake_.use_pass_color = False
-    bake_.use_pass_direct, bake_.use_pass_indirect = layer != 'sun', True
+    bake_.use_pass_direct, bake_.use_pass_indirect = layer != 'sun' or target in ('block', 'trim'), True
     kind = 'AO' if layer == 'ao' else 'DIFFUSE'
     if layer == 'ao':
         scene.world.light_settings.distance = .16
@@ -211,7 +252,7 @@ def bake(target, layer, out, size, samples):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     start = time.time()
-    if target in ('vertex', 'season'):
+    if target in ('vertex', 'season', 'trim'):
         attr = obj.data.color_attributes.new('bake', 'FLOAT_COLOR', 'POINT')
         obj.data.color_attributes.active_color = attr
         bake_.target = 'VERTEX_COLORS'
@@ -219,6 +260,8 @@ def bake(target, layer, out, size, samples):
         data = np.empty(len(obj.data.vertices) * 4, np.float32)
         obj.data.color_attributes['bake'].data.foreach_get('color', data)
         data = data.reshape(-1, 4)[:, :3]
+        if target == 'trim':
+            data = mend(obj, data.copy())
     else:
         image = bpy.data.images.new('bake', size, size, alpha=True, float_buffer=True)
         image.generated_color = (0, 0, 0, 0)

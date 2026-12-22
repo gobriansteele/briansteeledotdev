@@ -14,6 +14,10 @@ export function createFallen(light: Light, outside: Outside, dense: boolean) {
     [330, 1, new Vector3(-6.5, -.014, .34), new Vector3(12.5, 0, 3.4)],
     [70, 1, new Vector3(-3.4, -.012, .60), new Vector3(1.9, .01, .16)],
     [80, 1, new Vector3(.2, -.012, .60), new Vector3(2.4, .01, .16)],
+    // Round the corner, and swept into the gutters by the traffic.
+    [230, 1, new Vector3(3.3, -.014, -11.5), new Vector3(3.7, 0, 15.6)],
+    [170, 1, new Vector3(7.16, -.16, -12), new Vector3(.5, 0, 16)],
+    [150, 1, new Vector3(-12, -.16, 4.58), new Vector3(18, 0, .5)],
   ]
   const all = regions.flatMap(([n, landed, from, size]) => Array.from({ length: Math.round(n * share) }, () => ({ landed, from, size })))
   const seed = new Float32Array(all.length * 4), low = new Float32Array(all.length * 3), span = new Float32Array(all.length * 3), rest = new Float32Array(all.length)

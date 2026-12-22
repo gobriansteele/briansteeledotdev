@@ -25,11 +25,16 @@ SURFACES = {
     'lamp-power': ('#ff3a1c', .3, 0), 'lamp-heat': ('#ffa52a', .3, 0), 'sign': ('#d9ad58', .5, 0),
     'city': ('#8899aa', .5, 0), 'city-halo': ('#dddddd', .5, 0), 'city-dark': ('#333333', .5, 0), 'canopy': ('#5c7d2c', .9, 0), 'house': ('#b0a090', .9, 0), 'ground': ('#5d7038', 1, 0),
     'upper-pane': ('#5a6b78', .1, 0),
+    # The block. Painted things carry their own colours; a middling one is close enough for the bounce.
+    'brick-red': ('#93503c', .9, 0), 'brick-buff': ('#c2a67e', .9, 0), 'brick-brown': ('#7d5442', .9, 0), 'brick-ox': ('#84402f', .9, 0), 'brick-dull': ('#8a6250', .9, 0),
+    'asphalt': ('#4a4a4c', .9, 0), 'kerbstone': ('#a89f90', .9, 0), 'paint': ('#8a8274', .7, 0), 'iron-paint': ('#3a3835', .6, 0), 'canvas': ('#a59a80', .9, 0),
+    'car-paint': ('#8c8a84', .4, 0), 'car-glass': ('#22282c', .1, 0), 'pane': ('#3a444c', .3, 0), 'shop-pane': ('#4a4a46', .3, 0), 'street-sign': ('#8a7a5a', .7, 0), 'spire': ('#5c7d72', .7, 0),
 }
 CLEAR = {'glass', 'window', 'gauge-glass', 'door-letters', 'window-letters'}
 # Only out for part of the year, so they mustn't leave a shadow on the rest of it.
 SEASONAL = {'spruce', 'dogwood', 'berry', 'pumpkin', 'pumpkin-stem', 'fairy'}
-GLOW = {'neon': (.42, .12, .045), 'bulb': (1, .72, .42), 'opal': (1, .80, .56), 'fairy': (1, .70, .38)}
+GLOW = {'neon': (.42, .12, .045), 'bulb': (1, .72, .42), 'opal': (1, .80, .56), 'fairy': (1, .70, .38), 'lantern-glass': (1, .76, .48),
+        **{f'signal-{light}-{way}': (.2, .2, .2) for light in ('red', 'amber', 'green') for way in (0, 90)}}
 
 
 def rgb(hexed):
