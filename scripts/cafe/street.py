@@ -3,7 +3,7 @@ import math
 import random
 
 import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
 from kit import anchor, box, box_uv, card, finish, group, lathe, material, rng, tube, wall
 from room import BACK, DOOR, LEFT, RIGHT, SHOP_WINDOWS, TRANSOM, WALL_LAMPS, leaf_matrix, foliage, plane, window
@@ -49,7 +49,8 @@ def shopfront():
         window('upper-sash', 'y', FACE, (u0, u1, 4.1, 5.9), .04, 1, 2, mat='cream', atlas='street', glass=False)
     for u0, u1 in ((LEFT - 3.5, x0),):
         wall('neighbour', 'y', FACE - .001, (u0, u1), (0, 3.37), [], -.02, None, 'brick', 'street', outer_atlas='street', outer_weight=.4, scale=1.5)
-    plane('pavement', (-9, 8), (-9, FACE), -.02, 'pavement', 'street', scale=2.2, weight=.8)
+    # As far as the kerb. block.py carries the same slabs on round the corner.
+    plane('pavement', (-9, 4), (-4.4, FACE), -.02, 'pavement', 'street', scale=2.2, weight=.8)
     for x, w in ((-2.53, 1.62), (1.33, 2.1)):
         planter(x, w)
         boughs(x, w)
@@ -222,9 +223,10 @@ def a_board(at, turn):
 
 # --- Minneapolis, from the east bank -------------------------------------------------
 
-def tower(name, x, y, footprint, base, height, tint, chamfer=0, lit=.5):
+def tower(name, x, y, footprint, base, height, tint, chamfer=0, lit=.5, unit=1):
     """A building shell. UVs are in metres so the live shader can draw floors and
-    windows; vertex colour carries its cladding tint and night-time occupancy."""
+    windows; vertex colour carries its cladding tint and night-time occupancy.
+    Downtown is a third of its real size, so anything full-sized needs a `unit`."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
     col = bm.loops.layers.float_color.new('Col')
@@ -239,7 +241,7 @@ def tower(name, x, y, footprint, base, height, tint, chamfer=0, lit=.5):
         f = bm.faces.new((low[i], low[j], top[j], top[i]))
         length = math.dist(ring[i], ring[j])
         for loop, (u, v) in zip(f.loops, ((run, 0), (run + length, 0), (run + length, height), (run, height))):
-            loop[uv].uv = (u, v)
+            loop[uv].uv = (u * unit, v * unit)
         run += length
     roof = bm.faces.new(top)
     for loop in roof.loops:
@@ -287,23 +289,25 @@ def skyline():
     trees()
 
 
+def clump(at, r, tint, detail, die=rng):
+    """A tree far enough off to be one soft shape."""
+    bm = bmesh.new()
+    col = bm.loops.layers.float_color.new('Col')
+    bmesh.ops.create_icosphere(bm, subdivisions=detail, radius=1)
+    seed = Vector((die.uniform(0, 99), die.uniform(0, 99), 0))
+    for v in bm.verts:
+        p = v.co.copy()
+        n = noise.fractal(p * 1.7 + seed, 1, 2, 3)
+        m = noise.noise(p * 5.5 + seed)
+        v.co = Vector((p.x, p.y, p.z * .82)) * r * (1 + .30 * n + .13 * m)
+    for f in bm.faces:
+        for loop in f.loops:
+            loop[col] = (tint, .5 + .5 * max(-1, min(1, loop.vert.co.z / r)), 0, 1)
+    finish(bm, 'tree', 'canopy', '', at=at, normals=False, smooth=70)
+
+
 def trees():
     """The far bank's canopy. Nearer trees are grown in the page, so they can follow the seasons."""
-    from mathutils import noise
-    def clump(at, r, tint, detail, die=rng):
-        bm = bmesh.new()
-        col = bm.loops.layers.float_color.new('Col')
-        bmesh.ops.create_icosphere(bm, subdivisions=detail, radius=1)
-        seed = Vector((die.uniform(0, 99), die.uniform(0, 99), 0))
-        for v in bm.verts:
-            p = v.co.copy()
-            n = noise.fractal(p * 1.7 + seed, 1, 2, 3)
-            m = noise.noise(p * 5.5 + seed)
-            v.co = Vector((p.x, p.y, p.z * .82)) * r * (1 + .30 * n + .13 * m)
-        for f in bm.faces:
-            for loop in f.loops:
-                loop[col] = (tint, .5 + .5 * max(-1, min(1, loop.vert.co.z / r)), 0, 1)
-        finish(bm, 'tree', 'canopy', '', at=at, normals=False, smooth=70)
     for i in range(70):
         d = rng.uniform(24, 86)
         x = 1.2 + d * rng.uniform(-.62, .95)
@@ -325,10 +329,6 @@ def trees():
         d = rng.uniform(16, 44)
         x = 1.2 + d * rng.uniform(-.5, .8)
         house((x, BACK + d, -7.4 - d * .06), rng.uniform(0, 180), rng.uniform(1.6, 2.4))
-    # Over the road from the window seat: a snowbank's worth of verge and the neighbours.
-    plane('verge', (5.4, 70), (-40, BACK + 1.2), -.42, 'ground', '', scale=99)
-    for x, y, turn, s in ((28.5, -4.5, 86, 2.7), (29.6, 1.8, 94, 2.9), (28.2, 8.2, 88, 2.6), (31.8, -11.5, 80, 3.0)):
-        house((x, y, -.45), turn, s)
     plane('riverbank', (-300, 700), (BACK + .5, 420), -15, 'ground', '', scale=99)
 
 

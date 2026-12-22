@@ -8,9 +8,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Coffee } from '@/lib/queries/coffee'
 import type { Season } from '@/lib/season'
 import { leafless, type Weather } from '@/lib/weather'
+import { createPane, createSignals } from './block'
 import { createLight, type Layer, type Lightmaps } from './light'
 import { createMachine, type Shot } from './machine'
-import { createMaterial, prepareTexture, type Kit } from './materials'
+import { createMaterial, prepareTexture, type Atlas, type Kit, type Zone } from './materials'
 import { createMirror } from './mirror'
 import { createFallen } from './fallen'
 import { applyMood, blend, copyMood, moodFor, palettes } from './mood'
@@ -94,7 +95,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   }))
   const lightmap = (atlas: string, layer: Layer) => load(`${ROOT}light-${atlas}-${layer}.webp`, false)
   const names = ['floor', 'floor-n', 'oak', 'walnut', 'brick', 'brick-n', 'pavement', 'pavement-n']
-  const atlases = ['room', 'props', 'street']
+  const atlases = ['room', 'props', 'street', 'block']
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
   const [gltf, surfaces, lights, painting, ride] = await Promise.all([
@@ -105,14 +106,14 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   ])
   const prints = await createPrints({ painting, ride })
 
-  const { light: scale, sun: sunAt } = gltf.scene.userData as { light: Kit['scale'], sun: [number, number, number] }
+  const { light: scale, block: blockScale, sun: sunAt } = gltf.scene.userData as { light: Kit['scale'], block: Kit['scale'], sun: [number, number, number] }
   const sunward = new Vector3(...sunAt)
   const light = createLight(sunward), outside = createOutside()
   const { season } = options
   outside.uAutumn.value = season === 'fall' ? 1 : 0
   const maps = Object.fromEntries(atlases.map((atlas, i) => [atlas, { sky: lights[i][0], sun: lights[i][1], lamp: lights[i][2] }])) as Lightmaps
   for (const set of Object.values(maps)) for (const map of Object.values(set)) map.anisotropy = 2
-  const kit: Kit = { light, maps, scale, prints, palette: palettes[season], textures: Object.fromEntries(names.map((name, i) => [name, surfaces[i]])) as Record<string, Texture> }
+  const kit: Kit = { light, outside, maps, scale, blockScale, prints, palette: palettes[season], textures: Object.fromEntries(names.map((name, i) => [name, surfaces[i]])) as Record<string, Texture> }
 
   // --- Dress the model -------------------------------------------------------------
   const materials = new Map<string, ReturnType<typeof createMaterial>>()
@@ -123,7 +124,8 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
     const name = (object.userData.name as string | undefined) ?? object.name
     nodes.set(name, object)
     if (!(object instanceof Mesh)) return
-    const { atlas, zone, uv } = object.userData as { atlas: '' | 'room' | 'props' | 'street', zone: 'room' | 'street' | 'far', uv?: number }
+    const { atlas, zone: where, uv } = object.userData as { atlas: Atlas, zone: Zone | 'near', uv?: number }
+    const zone = where === 'near' ? 'block' : where
     const geometry = object.geometry
     const surface = (object.material as MeshStandardMaterial).name
     const rename = (from: string, to: string) => {
@@ -146,6 +148,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
     if (!material) {
       material = zone === 'far' && ['city', 'city-halo', 'city-dark', 'canopy', 'house', 'ground'].includes(surface)
         ? createFar(surface, light, outside)
+        : surface === 'pane' || surface === 'shop-pane' ? createPane(surface, light, outside)
         : createMaterial(surface.startsWith('lamp-') || surface === 'mirror' ? 'dark' : surface, kit, { atlas, zone, baked, tint })
       materials.set(key, material)
     }
@@ -154,7 +157,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
     // the inner skin alone, and light creeps round its edges, so the outer one helps.
     if (surface === 'brick' && zone === 'room') material.shadowSide = DoubleSide
     if (surface === 'window' || surface === 'glass') panes.push(material as MeshStandardMaterial)
-    const solid = zone !== 'far' && !material.transparent && !['bulb', 'opal', 'neon', 'fairy', 'upper-pane'].includes(surface)
+    const solid = zone !== 'far' && zone !== 'block' && !material.transparent && !['bulb', 'opal', 'neon', 'fairy', 'upper-pane'].includes(surface)
     object.castShadow = solid && !['floor', 'ceiling', 'pavement', 'runner'].includes(surface)
     object.receiveShadow = solid
     if (material.transparent) object.renderOrder = surface.endsWith('letters') ? 3 : 2
@@ -177,6 +180,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   scene.add(falling.mesh, beams.group, trees.group)
   if (season === 'fall') scene.add(createFallen(light, outside, !phone))
 
+  const signals = createSignals(materials.values())
   const machine = createMachine(find, light)
   scene.add(machine.extras)
   const panel = find('panel').getObjectByProperty('isMesh', true) as Mesh
@@ -224,7 +228,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
   }
   light.uProbe.value.copy(probes.room.at)
   const indoors: MeshStandardMaterial[] = [], outdoors: MeshStandardMaterial[] = []
-  for (const [key, material] of materials) if ('envMap' in material) (key.split('|')[2] === 'street' ? outdoors : indoors).push(material as MeshStandardMaterial)
+  for (const [key, material] of materials) if ('envMap' in material) (['street', 'block'].includes(key.split('|')[2]) ? outdoors : indoors).push(material as MeshStandardMaterial)
   function wear(which: 'room' | 'street') {
     const probe = probes[which]
     probe.env = blur.fromCubemap(probe.cube.texture, probe.env)
@@ -276,6 +280,12 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
         const lettering = material as MeshStandardMaterial
         lettering.emissiveMap = lettering.map
         lettering.emissiveIntensity = .55 * mood.daylight.g + .28 * mood.evening
+      }
+      if (material.name === 'street-sign') {
+        const names = material as MeshStandardMaterial
+        names.emissive.set('#ffe2b8')
+        names.emissiveMap = prints.signs
+        names.emissiveIntensity = .62 * mood.evening
       }
       if (material.name === 'sign') {
         // Lit from the gooseneck lamps after dark.
@@ -349,6 +359,7 @@ export async function openCafe(canvas: HTMLCanvasElement, options: CafeOptions) 
       outside.uFlash.value = beat < .09 || (beat > .2 && beat < .27) ? 1 : outside.uFlash.value * .82
     } else outside.uFlash.value = 0
 
+    signals(time, mood.evening)
     let moved = machine.update(dt, time)
     // The door swings on arrival and shuts itself behind you.
     if (walk.along > .52 && swingTo) swingTo = 0

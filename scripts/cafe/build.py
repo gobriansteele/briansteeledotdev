@@ -17,8 +17,9 @@ import room
 import machine
 import street
 import furniture
+import block
 
-for make in (room.shell, room.bar, room.seating, room.counter_top, room.plants, room.lighting, room.walls, machine.build, furniture.furnish, street.shopfront, street.skyline):
+for make in (room.shell, room.bar, room.seating, room.counter_top, room.plants, room.lighting, room.walls, machine.build, furniture.furnish, street.shopfront, street.skyline, block.neighbourhood):
     make()
 
 out = os.path.abspath(sys.argv[1])

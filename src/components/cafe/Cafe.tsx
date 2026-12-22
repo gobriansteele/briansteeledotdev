@@ -204,14 +204,14 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
   }, [hint])
 
   // --- Looking and strolling about --------------------------------------------------
-  const drag = useRef<{ id: number, x: number, y: number, moved: boolean } | null>(null)
+  const drag = useRef<{ id: number, x: number, y: number, doing: 'nothing' | 'looking' | 'walking' } | null>(null)
   const dragged = useRef(false)
   function hold(event: PointerEvent<HTMLDivElement>) {
     dragged.current = false
     // Hotspots cover a lot of the view, so a drag may begin on one. Other controls keep theirs.
     const control = (event.target as Element).closest('a, button')
-    if (phase !== 'in' || event.button || (control && !control.matches('[data-spot]'))) return
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+    if (phase !== 'in' || event.button || !event.isPrimary || (control && !control.matches('[data-spot]'))) return
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, doing: 'nothing' }
   }
   function move(event: PointerEvent<HTMLDivElement>) {
     const walk = cafe.current?.walk, stage = event.currentTarget, box = stage.getBoundingClientRect()
@@ -220,18 +220,22 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
     const from = drag.current
     if (from?.id !== event.pointerId) return
     const dx = event.clientX - from.x, dy = event.clientY - from.y
-    if (!from.moved) {
+    const mouse = event.pointerType === 'mouse'
+    if (from.doing === 'nothing') {
       if (Math.hypot(dx, dy) < 6) return
-      from.moved = dragged.current = true
+      // A mouse has a wheel to walk with. A finger has to do both, so the way it sets
+      // off decides: sideways looks around, up and down walks.
+      from.doing = !mouse && Math.abs(dy) > Math.abs(dx) ? 'walking' : 'looking'
+      dragged.current = true
       stage.setPointerCapture(event.pointerId)
       setHint(false)
     }
-    // A finger pulls you along; a mouse has a wheel for that.
-    if (event.pointerType === 'mouse') walk.look(dx / box.width, dy / box.height)
-    else {
-      walk.look(dx / box.width * .7, 0)
-      walk.stroll(dy / box.height * .9)
-    }
+    if (from.doing === 'walking') {
+      walk.wander(dy / box.height * .9)
+      walk.look(dx / box.width * .3, 0)
+    } else if (mouse) walk.look(dx / box.width, dy / box.height)
+    // By the shorter side, so a swipe turns you as far on a phone held either way.
+    else walk.look(dx / Math.min(box.width, box.height) * .62, dy / box.height * .7)
     from.x = event.clientX
     from.y = event.clientY
   }
@@ -317,7 +321,7 @@ export function Cafe({ entrance, evening, weather, coffee, suggestions, active, 
       {phase === 'in' && (
         <p className={styles.hint} data-on={hint && !active}>
           <span>Scroll to step back. Drag to look around.</span>
-          <span>Drag to look and wander.</span>
+          <span>Swipe sideways to look around, up or down to walk.</span>
         </p>
       )}
     </div>

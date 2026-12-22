@@ -3,7 +3,8 @@ import {
   type IUniform,
 } from 'three'
 import type { Light } from './light'
-import { shared, sideTrees, type Outside } from './outdoors'
+import { streetTrees } from './block'
+import { shared, type Outside } from './outdoors'
 
 function seeded(seed: number) {
   return () => {
@@ -54,23 +55,24 @@ function sprig(bare: boolean) {
   return texture
 }
 
-interface Plot { at: Vector3, tall: number }
+interface Plot { at: Vector3, tall: number, stout: number }
 
 /** Trees grown from a seed when the page opens: trunk, boughs, twigs and leaves.
  *  `wear` strips them or dresses them again, because the weather can overrule the
  *  calendar: a late snow should never land on green leaves. */
 export function createTrees(light: Light, outside: Outside, dense: boolean) {
-  const random = seeded(424)
+  // The trees on the bank frame downtown just so. They keep a seed of their own, or
+  // anything planted on the street would grow them differently.
+  const street = seeded(424), bank = seeded(dense ? 174332191 : 3041429593)
+  let random = street
   const between = (a: number, b: number) => a + (b - a) * random()
   const plots: Plot[] = []
-  // Beyond the window seat, where they'd shade the sun that comes in.
-  for (const [x, z, tall] of sideTrees) {
-    plots.push({ at: new Vector3(x, -.5, z), tall })
-  }
+  // Along the kerbs, slim the way street trees are.
+  for (const [x, z, tall] of streetTrees) plots.push({ at: new Vector3(x, -.03, z), tall, stout: .62 })
   // Down the bank, so their crowns sit just under the skyline.
   for (const [x, d, top] of [[-3.4, 11, -1.1], [.2, 13.5, -1.7], [3.9, 10.5, .5], [7.4, 13, .9], [6.0, 18, -.9], [11.4, 17, 1.2], [-7.5, 16, -1.6], [2.4, 21, -2.4], [-2.2, 20, -2.6], [10.2, 23, -.9], [15.6, 22, .6]]) {
     const tall = between(7.4, 9.2)
-    plots.push({ at: new Vector3(x, top - .7 - tall * 1.02, -7.5 - d), tall })
+    plots.push({ at: new Vector3(x, top - .7 - tall * 1.02, -7.5 - d), tall, stout: 1 })
   }
 
   const position: number[] = [], normal: number[] = [], sway: number[] = [], index: number[] = []
@@ -99,8 +101,7 @@ export function createTrees(light: Light, outside: Outside, dense: boolean) {
     }
   }
 
-  function spray(at: Vector3, way: Vector3, size: number, heart: Vector3, reach: number, tint: number) {
-    const count = dense ? 3 : 2
+  function spray(at: Vector3, way: Vector3, size: number, heart: Vector3, reach: number, tint: number, count: number) {
     for (let i = 0; i < count; i++) {
       const lead = way.clone().add(new Vector3(between(-.55, .55), between(-.25, .5), between(-.55, .55))).normalize()
       const wide = new Vector3(between(-1, 1), between(-1, 1), between(-1, 1)).cross(lead).normalize()
@@ -117,7 +118,10 @@ export function createTrees(light: Light, outside: Outside, dense: boolean) {
     }
   }
 
-  for (const { at, tall } of plots) {
+  for (const { at, tall, stout } of plots) {
+    // Phones grow fewer twigs. The street's trees stand close, so they make it up in leaf.
+    const near = stout < 1, count = dense || near ? 3 : 2, leaf = tall * (near && !dense ? 1.4 : 1)
+    random = near ? street : bank
     const heart = at.clone().add(new Vector3(0, tall * .64, 0)), reach = tall * .42, tint = random()
     const grow = (from: Vector3, way: Vector3, length: number, thick: number, depth: number) => {
       const steps = depth > 2 ? 3 : 2
@@ -147,10 +151,10 @@ export function createTrees(light: Light, outside: Outside, dense: boolean) {
           }
         }
       }
-      if (depth < 2) spray(here, heading, tall * (depth ? .15 : .125), heart, reach, tint)
+      if (depth < 2) spray(here, heading, leaf * (depth ? .15 : .125), heart, reach, tint, count)
     }
-    limb(at.clone().setY(at.y - .1), at.clone().setY(at.y + .42), tall * .036, tall * .021, dense ? 9 : 6, 0)
-    grow(at.clone().setY(at.y + .4), new Vector3(between(-.08, .08), 1, between(-.08, .08)).normalize(), tall * .52, tall * .021, dense ? 4 : 3)
+    limb(at.clone().setY(at.y - .1), at.clone().setY(at.y + .42), tall * .036 * stout, tall * .021 * stout, dense ? 9 : 6, 0)
+    grow(at.clone().setY(at.y + .4), new Vector3(between(-.08, .08), 1, between(-.08, .08)).normalize(), tall * .52, tall * .021 * stout, dense ? 4 : 3)
   }
 
   const uniforms = { ...light, ...outside, uTwig: { value: null as CanvasTexture | null } } as unknown as Record<string, IUniform>

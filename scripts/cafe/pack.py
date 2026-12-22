@@ -45,12 +45,17 @@ def denoiser():
     return run
 
 
-vertex = {layer: np.concatenate([np.load(f'{baked}/{t}-{layer}.npy') for t in ('vertex', 'season')]) for layer in (*LAYERS, 'ao')}
-maps = {(t, layer): np.load(f'{baked}/{t}-{layer}.npy') for t in ('room', 'props', 'street') for layer in LAYERS}
-scale = {}
+# Vertices are kept in the order they were baked: the café's, the season's, then the block's.
+FLEETS = ('vertex', 'season', 'trim')
+vertex = {layer: {t: np.load(f'{baked}/{t}-{layer}.npy') for t in FLEETS} for layer in LAYERS}
+shelter = {t: np.load(f'{baked}/{t}-ao.npy') for t in ('vertex', 'season')}
+maps = {(t, layer): np.load(f'{baked}/{t}-{layer}.npy') for t in ('room', 'props', 'street', 'block') for layer in LAYERS}
+# Out in the open the light has a different range, so the block is measured on its own.
+scale = {'cafe': {}, 'block': {}}
 for layer in LAYERS:
-    lit = np.concatenate([m[..., :3][m[..., 3] > .5].max(-1) for (t, l), m in maps.items() if l == layer])
-    scale[layer] = round(float(np.percentile(lit, 99.7)), 4)
+    for where in scale:
+        lit = np.concatenate([m[..., :3][m[..., 3] > .5].max(-1) for (t, l), m in maps.items() if l == layer and (t == 'block') == (where == 'block')])
+        scale[where][layer] = round(float(np.percentile(lit, 99.7)), 4)
 print('scale', scale)
 
 def spread(rgb, covered):
@@ -75,7 +80,7 @@ rng = np.random.default_rng(7)
 for (target, layer), data in maps.items():
     covered = data[..., 3] > .5
     nearest = distance_transform_edt(~covered, return_distances=False, return_indices=True)
-    clean = denoise(spread(np.sqrt(np.clip(data[..., :3] / scale[layer], 0, 1)), covered))
+    clean = denoise(spread(np.sqrt(np.clip(data[..., :3] / scale['block' if target == 'block' else 'cafe'][layer], 0, 1)), covered))
     # Two texels of true edge for the bilinear filter, then the soft fill.
     close = covered | (np.hypot(*(nearest - np.indices(covered.shape))) <= 3)
     coded = np.clip(spread(np.where(close[..., None], clean[tuple(nearest)], 0), close), 0, 1) * 255
@@ -87,13 +92,14 @@ for (target, layer), data in maps.items():
 
 # --- Geometry -----------------------------------------------------------------------
 parts = [o for o in bpy.data.objects if o.type == 'MESH']
-per_vertex, start = {}, 0
-for target in ('vertex', 'season'):
+per_vertex = {}
+for target in FLEETS:
+    start = 0
     for part in sorted((o for o in parts if belongs(o, target)), key=lambda o: o.name):
         count = len(part.data.vertices)
-        per_vertex[part.name] = slice(start, start + count)
+        per_vertex[part.name] = target, slice(start, start + count)
         start += count
-assert start == len(vertex['sky']), 'bake is out of date: rebuild it from this .blend'
+    assert start == len(vertex['sky'][target]), 'bake is out of date: rebuild it from this .blend'
 
 
 def read(collection, name, width, count, dtype=np.float32):
@@ -124,11 +130,11 @@ def corners(part):
     color = next(iter(mesh.color_attributes), None)
     if color:
         out['COLOR_0'] = as_bytes(read(color.data, 'color', 4, n)[loops])
-    where = per_vertex.get(part.name)
-    if where:
+    if part.name in per_vertex:
+        fleet, where = per_vertex[part.name]
         for layer in LAYERS:
-            rgb = np.sqrt(np.clip(vertex[layer][where][vert] / scale[layer], 0, 1))
-            a = vertex['ao'][where][vert].mean(-1, keepdims=True) if layer == 'sky' else np.ones((len(vert), 1), np.float32)
+            rgb = np.sqrt(np.clip(vertex[layer][fleet][where][vert] / scale['block' if fleet == 'trim' else 'cafe'][layer], 0, 1))
+            a = shelter[fleet][where][vert].mean(-1, keepdims=True) if layer == 'sky' and fleet in shelter else np.ones((len(vert), 1), np.float32)
             out[f'_{layer.upper()}'] = as_bytes(np.concatenate([rgb, a], 1))
     return out
 
@@ -202,6 +208,8 @@ def mesh(name, mat, data):
 
 
 def zone(part):
+    if part.get('block') and part.data.materials[0].name not in OUTDOORS:
+        return part['block']
     low = min((part.matrix_world @ v.co).y for v in part.data.vertices)
     return 'far' if low > 7.7 or part.data.materials[0].name in OUTDOORS else 'street' if low < -.19 else 'room'
 
@@ -236,7 +244,7 @@ gltf = {
     'asset': {'version': '2.0', 'generator': 'scripts/cafe'},
     'scene': 0,
     'scenes': [{'name': 'cafe', 'nodes': [i for i in range(len(nodes)) if i not in inner],
-                'extras': {'light': scale, 'sun': [round(c, 4) for c in (SUN.x, SUN.z, -SUN.y)]}}],
+                'extras': {'light': scale['cafe'], 'block': scale['block'], 'sun': [round(c, 4) for c in (SUN.x, SUN.z, -SUN.y)]}}],
     'nodes': nodes, 'meshes': meshes, 'materials': [{'name': m} for m in materials],
     'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}],
 }

@@ -7,9 +7,9 @@ only has to look up the light rather than work it out.
 | Step | File | What it does |
 | --- | --- | --- |
 | 1 | `textures.mjs` | Downloads five CC0 surface scans (parquet, oak, walnut, brick, paving) from [Poly Haven](https://polyhaven.com/license) |
-| 2 | `build.py` | Models the room (`room.py`), its booths, tables and armchairs (`furniture.py`), the espresso machine (`machine.py`) and the street (`street.py`) |
-| 3 | `bake.py` | Bakes three separate layers of light: `sky`, `sun` (bounce only) and `lamp`. What's in the planters changes with the season, so it's baked apart and shades nothing else |
-| 4 | `pack.py` | Denoises the light, then writes one GLB and nine small lightmaps |
+| 2 | `build.py` | Models the room (`room.py`), its booths, tables and armchairs (`furniture.py`), the espresso machine (`machine.py`), its shopfront and the skyline (`street.py`), and the neighbourhood over the road (`block.py`) |
+| 3 | `bake.py` | Bakes three separate layers of light: `sky`, `sun` (bounce only) and `lamp`. What's in the planters changes with the season, so it's baked apart and shades nothing else. The neighbourhood is too big for live shadows, so its `sun` holds the direct light too |
+| 4 | `pack.py` | Denoises the light, then writes one GLB and twelve small lightmaps |
 | 5 | `posters.mjs` | Shoots the stills shown while the café loads, for summer, fall and winter, and the link-preview image |
 
 Because the layers are separate, the page can mix them live. Evening is `lamp` up and
@@ -35,6 +35,22 @@ node scripts/cafe/posters.mjs http://localhost:3000
 
 Changing any model means running all of it again: baked light is stored per vertex.
 Changing a colour, a print or the weather only means editing `src/components/cafe`.
+
+## The neighbourhood
+
+The café is on a corner, at the river end of a side street. `block.py` lays out both
+streets, and `src/components/cafe/block.ts` draws what has to be live: the rooms and
+shops behind the glass, the paint on the road and the traffic lights.
+
+- The morning sun reaches the café across the crossing. Keep the diner on the far corner
+  under about 6.2 m, and what's behind it under 9 m. Any taller and the pavement outside
+  the door is part live sun, part baked shade, and you can see the join.
+- The bar's view downtown looks over the end of the side street. Keep the river wall
+  under half a metre, and nothing as tall as a bench beyond y = 9, or it will stand in
+  the way.
+- The shops' names are painted in `prints.ts`, in the order `block.py` hangs them.
+- Street trees grow in the page, so their places are listed twice: `streetTrees` in
+  `block.ts`, and `TREES` in `block.py` for the grates.
 
 ## Seasons and weather
 
@@ -67,4 +83,4 @@ winter are painted over the glass by `scripts/window-seasons.py`.
 - The menu board is drawn from `src/data/experience.ts`.
 - The bag on the counter shows the current coffee.
 - The A-board outside shows the live Minneapolis weather.
-- The shop sign, door and window lettering are in `src/components/cafe/prints.ts`.
+- The shop sign, door and window lettering, and the signs over the road, are in `src/components/cafe/prints.ts`.

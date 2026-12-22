@@ -103,6 +103,13 @@ export function createWalk(camera: PerspectiveCamera) {
       wanted = MathUtils.clamp(wanted + amount, DOORWAY, 1)
       yawTo = pitchTo = 0
     },
+    /** Walk whichever way you're facing, and keep facing it. */
+    wander(amount: number) {
+      if (clock >= 0) return
+      wanted = MathUtils.clamp(wanted + amount * (Math.cos(yawTo) < 0 ? -1 : 1), DOORWAY, 1)
+      held = true
+      rested = 0
+    },
     visit(next: Place | null, beside: boolean) {
       place = next
       dock = next && beside ? 1 : 0
@@ -135,7 +142,7 @@ export function createWalk(camera: PerspectiveCamera) {
       now.look.lerp(want.look, follow)
       now.fov += (want.fov - now.fov) * follow
 
-      if (!held && (rested += dt) > 3.5) { yawTo *= Math.exp(-dt * 1.4); pitchTo *= Math.exp(-dt * 1.4) }
+      if (!held && (rested += dt) > 6) { yawTo *= Math.exp(-dt * 1.4); pitchTo *= Math.exp(-dt * 1.4) }
       const ease = 1 - Math.exp(-dt * 6)
       yaw += (yawTo - yaw) * ease
       pitch += (pitchTo - pitch) * ease
